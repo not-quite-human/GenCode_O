@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GenCode</string>
+
+    <string name="mode_select_title">Bu cihaz ne olacak?</string>
+    <string name="mode_select_subtitle">Seçimin kaydedilir; istersen Ayarlar\'dan değiştirebilirsin.</string>
+    <string name="mode_server">Sunucu</string>
+    <string name="mode_server_desc">Tablet. OpenCode\'u yönetir, API sunar, dosya işlemlerini yapar.</string>
+    <string name="mode_client">Kumanda</string>
+    <string name="mode_client_desc">Telefon. Tailscale üzerinden sunucuya bağlanır: Sohbet, Dosyalar, Modeller.</string>
+
+    <string name="server_title">Sunucu</string>
+    <string name="server_placeholder">Sunucu modu — yakında.\nOpenCode yönetimi ve Ktor API burada olacak.</string>
+    <string name="client_title">Kumanda</string>
+    <string name="client_placeholder">Kumanda modu — yakında.\nSohbet, Dosyalar ve Modeller ekranları burada olacak.</string>
+
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_mode_header">Cihaz modu</string>
+    <string name="settings_mode_hint">Modu değiştirince uygulama seçtiğin moda geçer.</string>
+    <string name="action_settings">Ayarlar</string>
+    <string name="action_back">Geri</string>
+
+    <string name="setup_title">Termux kurulumu</string>
+    <string name="setup_intro">GenCode, OpenCode\'u Termux içinde çalıştırır. Kurulumdan sonra Termux\'u hiç açman gerekmez; ama aşağıdaki adımlar bir kereye mahsus şart.</string>
+    <string name="setup_not_responding">Termux yanıt vermedi. Termux\'u bir kez açıp ilk kurulumun bittiğinden emin ol, sonra yeniden kontrol et. (%1$s)</string>
+    <string name="setup_step1_title">1) Termux\'u F-Droid\'den kur</string>
+    <string name="setup_step1_body">Google Play\'deki Termux eski ve desteklenmiyor. F-Droid (veya Termux\'un GitHub sürümleri) üzerinden kur, sonra Termux\'u bir kez açıp ilk kurulumun bitmesini bekle.</string>
+    <string name="setup_open_fdroid">F-Droid sayfasını aç</string>
+    <string name="setup_step2_title">2) Dış uygulamalara izin ver</string>
+    <string name="setup_step2_body">Termux\'u aç, aşağıdaki komutu yapıştır, sonra Termux\'u tamamen kapatıp yeniden aç. (Komut ~/.termux/termux.properties dosyasına allow-external-apps=true ekler.)</string>
+    <string name="setup_step3_title">3) Ubuntu ve OpenCode\'u kur</string>
+    <string name="setup_step3_body">Termux\'ta sırayla çalıştır. Birkaç dakika sürebilir; internet gerekir.</string>
+    <string name="setup_step3_note">Üçüncü komut OpenCode\'u Ubuntu içine kurar. Hata verirse çıktıyı kontrol edip tekrar dene.</string>
+    <string name="setup_step4_title">4) GenCode\'a izin ver</string>
+    <string name="setup_step4_body">GenCode\'un Termux\'ta komut çalıştırabilmesi için "Termux\'ta komut çalıştır" iznini ver. Termux önce kurulu olmalı.</string>
+    <string name="setup_grant_permission">İzin ver</string>
+    <string name="setup_open_app_settings">Uygulama ayarları</string>
+    <string name="setup_copy">Kopyala</string>
+    <string name="setup_copied">Kopyalandı ✓</string>
+    <string name="setup_recheck">Yeniden kontrol et</string>
+    <string name="setup_checking">Kontrol ediliyor…</string>
+
+    <string name="opencode_running">OpenCode çalışıyor</string>
+    <string name="opencode_stopped">OpenCode durdu</string>
+    <string name="opencode_unknown">Durum kontrol ediliyor…</string>
+    <string name="opencode_address">Adres: %1$s (yalnızca bu cihazdan erişilir)</string>
+    <string name="action_start">Başlat</string>
+    <string name="action_stop">Durdur</string>
+    <string name="action_restart">Yeniden başlat</string>
+    <string name="action_busy">Çalışıyor…</string>
+    <string name="result_started">OpenCode başlatıldı.</string>
+    <string name="result_already_running">OpenCode zaten çalışıyor.</string>
+    <string name="result_stopped">OpenCode durduruldu.</string>
+    <string name="result_failed">İşlem başarısız: %1$s\n%2$s</string>
+    <string name="custom_title">Özel komut (Termux)</string>
+    <string name="custom_hint">Komut</string>
+    <string name="custom_run">Çalıştır</string>
+    <string name="custom_output">Çıktı (çıkış kodu %1$d)</string>
+
+    <string name="reason_termux_not_installed">Termux kurulu değil.</string>
+    <string name="reason_permission">Termux komut izni verilmemiş.</string>
+    <string name="reason_external_apps">Termux\'ta allow-external-apps=true ayarlı değil.</string>
+    <string name="reason_service">Termux servisine ulaşılamadı.</string>
+    <string name="reason_timeout">Termux zamanında yanıt vermedi.</string>
+    <string name="reason_start_timeout">OpenCode başlatıldı ama yanıt vermiyor. Günlüğün son satırları aşağıda.</string>
+    <string name="reason_command_failed">Komut başarısız oldu.</string>
+    <string name="reason_termux_error">Termux bir hata döndürdü.</string>
+
+    <!-- Sunucu servisi + panel -->
+    <string name="server_notification_channel">Sunucu servisi</string>
+    <string name="server_notification_channel_desc">GenCode sunucusu çalışırken görünen kalıcı bildirim.</string>
+    <string name="server_notification_title">GenCode Sunucu aktif</string>
+    <string name="server_notification_text">Ktor: %1$s · OpenCode: %2$s</string>
+    <string name="state_running">çalışıyor</string>
+    <string name="state_running_port">çalışıyor (:%1$d)</string>
+    <string name="state_stopped">durdu</string>
+    <string name="state_starting">başlıyor…</string>
+    <string name="state_error">hata</string>
+
+    <string name="dash_service_on">Sunucu çalışıyor</string>
+    <string name="dash_service_off">Sunucu kapalı</string>
+    <string name="dash_opencode">OpenCode</string>
+    <string name="dash_ktor">Ktor API</string>
+    <string name="dash_ktor_error">Ktor hatası: %1$s</string>
+    <string name="dash_start">Sunucuyu başlat</string>
+    <string name="dash_stop">Sunucuyu durdur</string>
+    <string name="dash_addresses">Cihaz adresleri</string>
+    <string name="dash_no_address">Ağ adresi bulunamadı. Wi-Fi veya Tailscale bağlı mı?</string>
+    <string name="dash_tailscale_badge">Tailscale IP</string>
+    <string name="dash_no_tailscale">Tailscale IP\'si (100.x.x.x) görünmüyor. Tailscale uygulamasının açık ve bağlı olduğundan emin ol; kumanda bu adresle bağlanır.</string>
+    <string name="dash_url_fmt">http://%1$s:%2$d</string>
+    <string name="dash_options">Sunucu ayarları</string>
+    <string name="dash_port">Port</string>
+    <string name="dash_save">Kaydet</string>
+    <string name="dash_port_invalid">Port %1$d–%2$d arasında olmalı.</string>
+    <string name="dash_port_locked">Portu değiştirmek için sunucuyu durdur.</string>
+    <string name="dash_autostart">Cihaz açılınca otomatik başlat</string>
+    <string name="dash_battery_ok">Pil optimizasyonu: muaf ✓</string>
+    <string name="dash_battery_bad">Pil optimizasyonu açık: Android sunucuyu arka planda kapatabilir.</string>
+    <string name="dash_battery_action">Pil muafiyeti iste</string>
+    <string name="dash_notif_bad">Bildirim izni yok; kalıcı bildirim görünmez (servis yine de çalışır).</string>
+    <string name="dash_notif_action">Bildirim izni ver</string>
+    <string name="dash_token_title">Erişim anahtarı (token)</string>
+    <string name="dash_token_hint">Kumanda bu anahtarla bağlanır. Kimseyle paylaşma.</string>
+    <string name="dash_show">Göster</string>
+    <string name="dash_hide">Gizle</string>
+    <string name="dash_token_regen">Yenile</string>
+    <string name="dash_token_regen_locked">Anahtarı yenilemek için sunucuyu durdur.</string>
+    <string name="dash_logs">Günlük (son %1$d satır)</string>
+    <string name="dash_logs_empty">Henüz kayıt yok.</string>
+    <string name="dash_opencode_manual">OpenCode (elle denetim)</string>
+</resources>

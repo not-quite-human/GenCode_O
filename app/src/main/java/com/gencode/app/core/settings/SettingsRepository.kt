@@ -1,0 +1,93 @@
+package com.gencode.app.core.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.gencode.app.core.model.AppMode
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+/** Context başına tek DataStore örneği (dosya: datastore/gencode_settings.preferences_pb). */
+val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "gencode_settings")
+
+class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+
+    /** Kayıtlı mod; hiç seçilmediyse null. */
+    val appMode: Flow<AppMode?> = dataStore.data
+        .catch { e ->
+            // Dosya okunamazsa "seçim yok" gibi davran; diğer hataları yukarı ilet.
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> AppMode.fromKey(prefs[KEY_APP_MODE]) }
+
+    suspend fun setAppMode(mode: AppMode) {
+        dataStore.edit { it[KEY_APP_MODE] = mode.key }
+    }
+
+    suspend fun clearAppMode() {
+        dataStore.edit { it.remove(KEY_APP_MODE) }
+    }
+
+    // ---- SUNUCU modu ayarları ------------------------------------------------------------------
+
+    private val safeData: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
+
+    /** Ktor dinleme portu (varsayılan 8080). */
+    val serverPort: Flow<Int> = safeData.map { it[KEY_SERVER_PORT] ?: DEFAULT_SERVER_PORT }
+
+    /** Cihaz açılınca sunucuyu otomatik başlat (varsayılan kapalı). */
+    val autoStartOnBoot: Flow<Boolean> = safeData.map { it[KEY_AUTO_START] ?: false }
+
+    /** Kayıtlı erişim belirteci; ilk üretimden önce null. */
+    val serverToken: Flow<String?> = safeData.map { it[KEY_SERVER_TOKEN]?.takeIf(String::isNotEmpty) }
+
+    suspend fun setServerPort(port: Int) {
+        require(port in MIN_SERVER_PORT..MAX_SERVER_PORT) { "Geçersiz port: $port" }
+        dataStore.edit { it[KEY_SERVER_PORT] = port }
+    }
+
+    suspend fun setAutoStartOnBoot(enabled: Boolean) {
+        dataStore.edit { it[KEY_AUTO_START] = enabled }
+    }
+
+    /**
+     * Belirteç yoksa tek bir atomik `edit` içinde üretip kaydeder; varsa olanı döndürür.
+     * (İki çağrı yarışsa bile DataStore yazmaları sıraladığı için tek belirteç oluşur.)
+     */
+    suspend fun getOrCreateServerToken(): String {
+        val prefs = dataStore.edit { p ->
+            if (p[KEY_SERVER_TOKEN].isNullOrEmpty()) p[KEY_SERVER_TOKEN] = TokenGenerator.generate()
+        }
+        return checkNotNull(prefs[KEY_SERVER_TOKEN])
+    }
+
+    /** Yeni belirteç üretir; eskisi anında geçersiz olur (bağlı kumandalar yeniden eşleşmeli). */
+    suspend fun regenerateServerToken(): String {
+        val fresh = TokenGenerator.generate()
+        dataStore.edit { it[KEY_SERVER_TOKEN] = fresh }
+        return fresh
+    }
+
+    companion object {
+        const val DEFAULT_SERVER_PORT = 8080
+
+        /** Root olmadan 1024 altı portlara bağlanılamaz. */
+        const val MIN_SERVER_PORT = 1024
+        const val MAX_SERVER_PORT = 65_535
+
+        private val KEY_APP_MODE = stringPreferencesKey("app_mode")
+        private val KEY_SERVER_PORT = intPreferencesKey("server_port")
+        private val KEY_AUTO_START = booleanPreferencesKey("server_auto_start")
+        private val KEY_SERVER_TOKEN = stringPreferencesKey("server_token")
+    }
+}

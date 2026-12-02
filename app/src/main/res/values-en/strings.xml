@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GenCode</string>
+
+    <string name="mode_select_title">What will this device be?</string>
+    <string name="mode_select_subtitle">Your choice is saved; you can change it later in Settings.</string>
+    <string name="mode_server">Server</string>
+    <string name="mode_server_desc">Tablet. Manages OpenCode, serves the API, handles file operations.</string>
+    <string name="mode_client">Remote</string>
+    <string name="mode_client_desc">Phone. Connects to the server over Tailscale: Chat, Files, Models.</string>
+
+    <string name="server_title">Server</string>
+    <string name="server_placeholder">Server mode — coming soon.\nOpenCode management and the Ktor API will live here.</string>
+    <string name="client_title">Remote</string>
+    <string name="client_placeholder">Remote mode — coming soon.\nChat, Files and Models screens will live here.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_mode_header">Device mode</string>
+    <string name="settings_mode_hint">Changing the mode switches the app to the one you pick.</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_back">Back</string>
+
+    <string name="setup_title">Termux setup</string>
+    <string name="setup_intro">GenCode runs OpenCode inside Termux. After setup you never need to open Termux, but these one-time steps are required.</string>
+    <string name="setup_not_responding">Termux did not respond. Open Termux once, make sure its first-run setup finished, then check again. (%1$s)</string>
+    <string name="setup_step1_title">1) Install Termux from F-Droid</string>
+    <string name="setup_step1_body">The Google Play version of Termux is outdated and unsupported. Install it from F-Droid (or Termux GitHub releases), open it once and wait for the first-run setup to finish.</string>
+    <string name="setup_open_fdroid">Open F-Droid page</string>
+    <string name="setup_step2_title">2) Allow external apps</string>
+    <string name="setup_step2_body">Open Termux, paste the command below, then fully close and reopen Termux. (It adds allow-external-apps=true to ~/.termux/termux.properties.)</string>
+    <string name="setup_step3_title">3) Install Ubuntu and OpenCode</string>
+    <string name="setup_step3_body">Run these in Termux in order. It can take a few minutes and needs internet.</string>
+    <string name="setup_step3_note">The third command installs OpenCode inside Ubuntu. If it fails, check the output and retry.</string>
+    <string name="setup_step4_title">4) Grant GenCode permission</string>
+    <string name="setup_step4_body">Grant the "run commands in Termux" permission so GenCode can run commands. Termux must be installed first.</string>
+    <string name="setup_grant_permission">Grant permission</string>
+    <string name="setup_open_app_settings">App settings</string>
+    <string name="setup_copy">Copy</string>
+    <string name="setup_copied">Copied ✓</string>
+    <string name="setup_recheck">Check again</string>
+    <string name="setup_checking">Checking…</string>
+
+    <string name="opencode_running">OpenCode is running</string>
+    <string name="opencode_stopped">OpenCode is stopped</string>
+    <string name="opencode_unknown">Checking status…</string>
+    <string name="opencode_address">Address: %1$s (reachable from this device only)</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_restart">Restart</string>
+    <string name="action_busy">Working…</string>
+    <string name="result_started">OpenCode started.</string>
+    <string name="result_already_running">OpenCode is already running.</string>
+    <string name="result_stopped">OpenCode stopped.</string>
+    <string name="result_failed">Failed: %1$s\n%2$s</string>
+    <string name="custom_title">Custom command (Termux)</string>
+    <string name="custom_hint">Command</string>
+    <string name="custom_run">Run</string>
+    <string name="custom_output">Output (exit code %1$d)</string>
+
+    <string name="reason_termux_not_installed">Termux is not installed.</string>
+    <string name="reason_permission">Termux command permission not granted.</string>
+    <string name="reason_external_apps">allow-external-apps=true is not set in Termux.</string>
+    <string name="reason_service">Could not reach the Termux service.</string>
+    <string name="reason_timeout">Termux did not respond in time.</string>
+    <string name="reason_start_timeout">OpenCode was launched but is not responding. Last log lines below.</string>
+    <string name="reason_command_failed">The command failed.</string>
+    <string name="reason_termux_error">Termux returned an error.</string>
+
+    <!-- Server service + dashboard -->
+    <string name="server_notification_channel">Server service</string>
+    <string name="server_notification_channel_desc">Persistent notification shown while the GenCode server is running.</string>
+    <string name="server_notification_title">GenCode Server active</string>
+    <string name="server_notification_text">Ktor: %1$s · OpenCode: %2$s</string>
+    <string name="state_running">running</string>
+    <string name="state_running_port">running (:%1$d)</string>
+    <string name="state_stopped">stopped</string>
+    <string name="state_starting">starting…</string>
+    <string name="state_error">error</string>
+
+    <string name="dash_service_on">Server is running</string>
+    <string name="dash_service_off">Server is off</string>
+    <string name="dash_opencode">OpenCode</string>
+    <string name="dash_ktor">Ktor API</string>
+    <string name="dash_ktor_error">Ktor error: %1$s</string>
+    <string name="dash_start">Start server</string>
+    <string name="dash_stop">Stop server</string>
+    <string name="dash_addresses">Device addresses</string>
+    <string name="dash_no_address">No network address found. Is Wi-Fi or Tailscale connected?</string>
+    <string name="dash_tailscale_badge">Tailscale IP</string>
+    <string name="dash_no_tailscale">No Tailscale IP (100.x.x.x) visible. Make sure the Tailscale app is open and connected; the remote connects with this address.</string>
+    <string name="dash_url_fmt">http://%1$s:%2$d</string>
+    <string name="dash_options">Server settings</string>
+    <string name="dash_port">Port</string>
+    <string name="dash_save">Save</string>
+    <string name="dash_port_invalid">Port must be between %1$d and %2$d.</string>
+    <string name="dash_port_locked">Stop the server to change the port.</string>
+    <string name="dash_autostart">Start automatically on boot</string>
+    <string name="dash_battery_ok">Battery optimization: exempt ✓</string>
+    <string name="dash_battery_bad">Battery optimization is on: Android may kill the server in the background.</string>
+    <string name="dash_battery_action">Request battery exemption</string>
+    <string name="dash_notif_bad">Notification permission missing; the persistent notification is hidden (the service still runs).</string>
+    <string name="dash_notif_action">Grant notification permission</string>
+    <string name="dash_token_title">Access token</string>
+    <string name="dash_token_hint">The remote connects with this token. Do not share it.</string>
+    <string name="dash_show">Show</string>
+    <string name="dash_hide">Hide</string>
+    <string name="dash_token_regen">Regenerate</string>
+    <string name="dash_token_regen_locked">Stop the server to regenerate the token.</string>
+    <string name="dash_logs">Log (last %1$d lines)</string>
+    <string name="dash_logs_empty">No entries yet.</string>
+    <string name="dash_opencode_manual">OpenCode (manual control)</string>
+</resources>

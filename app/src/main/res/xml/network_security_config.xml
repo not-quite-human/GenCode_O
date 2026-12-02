@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kumanda, sunucuya Tailscale IP'si (100.x.y.z) üzerinden düz HTTP ile bağlanır.
+  Trafik zaten Tailscale (WireGuard) tüneli içinde şifrelidir. Android, IP aralığı (CIDR) için
+  kural yazmaya izin vermediğinden cleartext genel olarak açıktır.
+  İleride bağlantı belirteci (token) eklenince bu ayar yeniden değerlendirilmeli.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

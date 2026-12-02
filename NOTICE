@@ -1,0 +1,35 @@
+GenCode — üçüncü taraf kaynak notları
+
+Bu projedeki bazı dosyalar aşağıdaki Apache License 2.0 kapsamındaki projelerden
+uyarlanmıştır. Uyarlanan dosyalarda özgün telif başlığı ve kaynak yorumu korunmuştur.
+
+1) android/compose-samples — Jetchat  (Copyright The Android Open Source Project, Apache-2.0)
+   - app/src/main/java/com/gencode/app/ui/theme/Color.kt   (Jetchat theme/Color.kt)
+   - app/src/main/java/com/gencode/app/ui/theme/Theme.kt   (Jetchat theme/Themes.kt)
+   - gradle/libs.versions.toml: AGP, Kotlin, Compose BOM, Navigation, Coroutines, Serialization,
+     OkHttp ve SDK sürümleri
+   - app/build.gradle.kts: yapı (compose + serialization eklentileri, JDK 17, packaging excludes)
+   - gradle.properties, gradlew, gradlew.bat
+
+2) android/nowinandroid  (Copyright The Android Open Source Project, Apache-2.0)
+   - gradle/wrapper/*: Gradle 9.7.1 wrapper
+   - gradle/libs.versions.toml: [versions]/[libraries]/[plugins] düzeni
+
+Lisans metni: https://www.apache.org/licenses/LICENSE-2.0
+
+Not: Jetchat'in ASSETS_LICENSE kapsamındaki varlıkları (yazı tipleri, görseller) bu projeye
+KOPYALANMADI.
+
+SUNUCU modu / Termux köprüsü:
+- RUN_COMMAND intent extra adları ve sonuç anahtarları termux/termux-app deposundan (GPLv3)
+  `TermuxConstants.java` dosyasından OKUNARAK alınmıştır; Termux kodu kopyalanmamıştır, yalnızca
+  belgelenmiş genel intent arayüzü kullanılır.
+- proot-distro komut sözdizimi termux/proot-distro README'sine, `opencode serve` bayrakları
+  (--hostname, --port, --cors) ve OPENCODE_PASSWORD davranışı OpenCode deposuna dayanır.
+
+Sunucu servisi / Ktor API:
+- Bearer kimlik doğrulama kurulumu (`install(Authentication) { bearer(...) }`) ktorio/ktor-samples
+  (Apache-2.0) `httpbin` örneğinden uyarlanmıştır; token karşılaştırması sabit zamanlıdır.
+- Ön plan servisi deseni (bildirim kanalı, `startForeground` + servis türü, servis/arayüz arası
+  StateFlow paylaşımı) android/platform-samples (Apache-2.0) `GATTServerSampleService` örneğinden
+  uyarlanmıştır; servis türü `specialUse` olarak değiştirilmiştir.
