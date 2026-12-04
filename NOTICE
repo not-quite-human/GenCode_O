@@ -46,3 +46,9 @@ Multipart yükleme akışı ktor-samples/youkube Upload.kt örneğinden (Apache-
 
 QR eşleştirme: ZXing (github.com/zxing/zxing, `core`) ve ZXing Android Embedded
 (github.com/journeyapps/zxing-android-embedded) — Apache License 2.0. Kütüphaneler Gradle ile Maven'dan çekilir (libs.versions.toml).
+
+KUMANDA / Dosyalar ekranı (client/files/):
+- Arayüz akışı (yol çubuğu, çoklu seçim, pano ile taşı/kopyala, çöp görünümü) için MaterialFiles (zhanghai, GPL-3.0)
+  yalnızca FİKİR referansı olarak incelendi; kod kopyalanmadı. Liste/seçim kalıpları android/compose-samples (Apache-2.0)
+  yaklaşımını izler.
+- FileIcons.kt: klasör/dosya/kes/kopyala/yapıştır vb. simge yol verileri Material Symbols/Icons (Apache-2.0) 24dp simgelerindendir.

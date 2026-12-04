@@ -187,6 +187,19 @@ class FileRoutesTest {
         assertEquals(0, File(root, ".gencode_trash").listFiles()!!.size)
     }
 
+    @Test fun deleteSingleTrashItem_permanently_andRejectsLiveFiles() = api {
+        val f = File(root, "tek.txt").apply { writeText("123") }
+        val live = client.delete("/api/files/trash?path=${q(f.path)}") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(HttpStatusCode.BadRequest, live.status) // çöpte olmayan dosya silinmez
+        assertTrue(f.exists())
+
+        client.delete("/api/files?path=${q(f.path)}") { header(HttpHeaders.Authorization, "Bearer t") }
+        val inTrash = File(root, ".gencode_trash").listFiles()!!.single()
+        val r = client.delete("/api/files/trash?path=${q(inTrash.path)}") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(r.text(), HttpStatusCode.OK, r.status)
+        assertFalse(inTrash.exists())
+    }
+
     @Test fun deleteRoot_is403() = api {
         val r = client.delete("/api/files?path=${q(root.path)}") { header(HttpHeaders.Authorization, "Bearer t") }
         assertEquals(HttpStatusCode.Forbidden, r.status)

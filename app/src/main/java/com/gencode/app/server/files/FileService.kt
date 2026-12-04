@@ -183,23 +183,44 @@ class FileService(
             val children = trashDir.listFiles() ?: continue
             for (child in children) {
                 items++
-                io {
-                    Files.walkFileTree(child.toPath(), object : SimpleFileVisitor<Path>() {
-                        override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                            bytes += if (attrs.isRegularFile) attrs.size() else 0
-                            Files.delete(file)
-                            return FileVisitResult.CONTINUE
-                        }
-                        override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                            if (exc != null) throw exc
-                            Files.delete(dir)
-                            return FileVisitResult.CONTINUE
-                        }
-                    })
-                }
+                bytes += io { deleteTreeCounting(child.toPath()) }
             }
         }
         return EmptyTrashResponse(deletedItems = items, freedBytes = bytes)
+    }
+
+    /**
+     * Çöpteki TEK bir öğeyi kalıcı siler (Dosyalar ekranındaki çöp görünümü için).
+     * Yalnızca bir kökün `.gencode_trash` klasörünün İÇİNDEKİ öğeler silinebilir; çöp klasörünün kendisi ve
+     * çöp dışındaki her yol 400 döner. Yol canonical'e çevrildiği için çöpteki bir sembolik bağlantı
+     * hedefini değil kendisini göstermez: hedef çöp dışında kalırsa reddedilir.
+     */
+    fun deleteFromTrash(rawPath: String?): EmptyTrashResponse {
+        val file = guard.resolve(rawPath)
+        if (!file.exists()) throw FileApiException.notFound("Bulunamadı: ${file.path}")
+        if (!guard.isInTrash(file) || isTrashDir(file)) {
+            throw FileApiException.badRequest("Yalnızca çöpteki öğeler kalıcı silinebilir: ${file.path}")
+        }
+        val bytes = io { deleteTreeCounting(file.toPath()) }
+        return EmptyTrashResponse(deletedItems = 1, freedBytes = bytes)
+    }
+
+    /** [root] ağacını siler; silinen normal dosyaların toplam baytını döndürür. Sembolik bağlantıları izlemez. */
+    private fun deleteTreeCounting(root: Path): Long {
+        var bytes = 0L
+        Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                bytes += if (attrs.isRegularFile) attrs.size() else 0
+                Files.delete(file)
+                return FileVisitResult.CONTINUE
+            }
+            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                if (exc != null) throw exc
+                Files.delete(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
+        return bytes
     }
 
     // ---- İç yardımcılar -----------------------------------------------------------------------

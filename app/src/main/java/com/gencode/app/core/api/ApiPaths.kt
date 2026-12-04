@@ -12,6 +12,7 @@ object ApiPaths {
     const val FILES_COPY = "$FILES/copy"
     const val FILES_RENAME = "$FILES/rename"
     const val FILES_MKDIR = "$FILES/mkdir"
+    const val FILES_TRASH_ITEM = "$FILES/trash"
     const val FILES_TRASH_EMPTY = "$FILES/trash/empty"
 
     fun prompt(sessionId: String) = "$SESSIONS/$sessionId/prompt"

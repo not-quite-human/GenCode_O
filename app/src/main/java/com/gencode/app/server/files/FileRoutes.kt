@@ -53,6 +53,7 @@ class FileDeps(
  *   POST   /api/files/rename           {path, newName}
  *   POST   /api/files/mkdir            {path}
  *   DELETE /api/files?path=            çöpe taşır (.gencode_trash)
+ *   DELETE /api/files/trash?path=      çöpteki TEK öğeyi kalıcı siler
  *   POST   /api/files/trash/empty      çöpü kalıcı boşaltır
  *
  * Multipart akış yaklaşımı ktor-samples/youkube Upload.kt'den uyarlanmıştır (part.provider() → dosya kanalı).
@@ -155,6 +156,12 @@ fun Route.fileRoutes(deps: FileDeps) {
         delete {
             call.guardedFiles(deps) {
                 call.respond(withContext(Dispatchers.IO) { service.trash(call.request.queryParameters["path"]) })
+            }
+        }
+
+        delete("/trash") {
+            call.guardedFiles(deps) {
+                call.respond(withContext(Dispatchers.IO) { service.deleteFromTrash(call.request.queryParameters["path"]) })
             }
         }
 

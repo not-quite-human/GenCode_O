@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -57,6 +58,8 @@ data class ChatUiState(
     val items: List<ChatItem> = emptyList(),
     val running: Boolean = false,
     val creatingSession: Boolean = false,
+    /** Yazı kutusundaki taslak; Dosyalar ekranı ("OpenCode'a sor") buraya yazabilir ve sekme değişince korunur. */
+    val draft: String = "",
 ) {
     val activeSession: SessionInfo? get() = sessions.firstOrNull { it.id == activeSessionId }
 }
@@ -69,6 +72,7 @@ class ChatViewModel(
 
     private val activeId = MutableStateFlow<String?>(null)
     private val creating = MutableStateFlow(false)
+    private val draft = MutableStateFlow("")
 
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
@@ -81,7 +85,8 @@ class ChatViewModel(
         combine(manager.state, repo.streamState, creating) { c, s, cr -> Triple(c, s, cr) },
         combine(repo.sessions, activeId, repo.runtime) { s, a, r -> Triple(s, a, r) },
         items,
-    ) { (conn, stream, creatingNow), (sessions, active, runtimes), list ->
+        draft,
+    ) { (conn, stream, creatingNow), (sessions, active, runtimes), list, draftText ->
         val connected = conn is ConnectionState.Connected
         ChatUiState(
             bar = barFor(conn, stream),
@@ -93,6 +98,7 @@ class ChatViewModel(
             items = list,
             running = active?.let { runtimes[it]?.isRunning } ?: false,
             creatingSession = creatingNow,
+            draft = draftText,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
@@ -121,6 +127,13 @@ class ChatViewModel(
 
     fun selectSession(id: String) { activeId.value = id }
 
+    fun setDraft(text: String) { draft.value = text }
+
+    /** Taslağın sonuna (yeni satırda) ekler; boşsa doğrudan yazar. */
+    fun appendToDraft(text: String) {
+        draft.update { if (it.isBlank()) text else it.trimEnd() + "\n" + text }
+    }
+
     fun refreshSessions() = repo.refreshSessions()
 
     fun reconnectNow() = repo.reconnectNow()
@@ -143,6 +156,7 @@ class ChatViewModel(
     fun send(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
+        draft.value = ""
         viewModelScope.launch {
             try {
                 val id = activeId.value ?: repo.createSession().also { activeId.value = it.id }.id

@@ -40,6 +40,8 @@ import com.gencode.app.R
 import com.gencode.app.client.chat.ChatViewModel
 import com.gencode.app.client.chat.ui.ChatScreen
 import com.gencode.app.client.chat.ui.SessionDrawerContent
+import com.gencode.app.client.files.FilesViewModel
+import com.gencode.app.client.files.ui.FilesScreen
 import kotlinx.coroutines.launch
 
 private enum class ClientTab(val label: Int, val icon: ImageVector) {
@@ -50,7 +52,7 @@ private enum class ClientTab(val label: Int, val icon: ImageVector) {
 
 /**
  * KUMANDA modunun bağlıyken görünen ana kabuğu: alt navigasyon (Sohbet | Dosyalar | Modeller) ve
- * Sohbet sekmesinde sol çekmece (oturum listesi). Dosyalar ve Modeller şimdilik boş.
+ * Sohbet sekmesinde sol çekmece (oturum listesi). Dosyalar sekmesi [FilesScreen]; Modeller şimdilik boş.
  *
  * ViewModel, Nav grafiğindeki ClientRoute girişine bağlıdır: sekme/Ayarlar geçişlerinde ve ekran
  * döndürmede SSE bağlantısı ve bellekteki sohbet geçmişi korunur.
@@ -124,13 +126,28 @@ fun ClientMainScreen(
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onOpenServers = onOpenServers,
                     onOpenSettings = onOpenSettings,
+                    onDraftChange = vm::setDraft,
                     onSend = vm::send,
                     onStop = vm::stop,
                     onPermission = { item, decision -> vm.replyPermission(item.sessionId, item.permissionId, decision) },
                     onReconnectNow = vm::reconnectNow,
                     modifier = content,
                 )
-                ClientTab.FILES, ClientTab.MODELS -> Box(content, contentAlignment = Alignment.Center) {
+                ClientTab.FILES -> {
+                    // ViewModel ilk açılışta oluşur; sonra sekme/Ayarlar geçişlerinde korunur.
+                    val filesVm: FilesViewModel = viewModel(factory = FilesViewModel.Factory)
+                    FilesScreen(
+                        vm = filesVm,
+                        onAskOpenCode = { prompt, mapped ->
+                            vm.appendToDraft(prompt)
+                            tab = ClientTab.CHAT.ordinal
+                            if (!mapped) scope.launch { snackbar.showSnackbar(context.getString(R.string.files_ask_unmapped)) }
+                        },
+                        onOpenServers = onOpenServers,
+                        modifier = content,
+                    )
+                }
+                ClientTab.MODELS -> Box(content, contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.chat_coming_soon))
                 }
             }

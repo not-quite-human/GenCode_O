@@ -174,6 +174,25 @@ class FileServiceTest {
         assertEquals(0, service.emptyTrash().deletedItems) // boşken sorun çıkmaz
     }
 
+    @Test fun deleteFromTrash_removesOnlyThatItem_andReportsBytes() {
+        write("a.txt", "12345"); write("d/x.txt", "123")
+        val a = service.trash(f("a.txt").path); val d = service.trash(f("d").path)
+        val r = service.deleteFromTrash(a.trashPath)
+        assertEquals(1, r.deletedItems); assertEquals(5L, r.freedBytes)
+        assertFalse(File(a.trashPath).exists()); assertTrue(File(d.trashPath).exists())
+        assertEquals(3L, service.deleteFromTrash(d.trashPath).freedBytes)
+        assertEquals(0, f(".gencode_trash").listFiles()!!.size)
+    }
+
+    @Test fun deleteFromTrash_rejectsNonTrashPaths() {
+        write("a.txt")
+        fails(HttpStatusCode.BadRequest) { service.deleteFromTrash(f("a.txt").path) }          // çöpte değil
+        service.trash(f("a.txt").path)
+        fails(HttpStatusCode.BadRequest) { service.deleteFromTrash(f(".gencode_trash").path) } // çöp klasörünün kendisi
+        fails(HttpStatusCode.NotFound) { service.deleteFromTrash(f(".gencode_trash/yok").path) }
+        fails(HttpStatusCode.Forbidden) { service.deleteFromTrash("${root.path}/../") }
+    }
+
     @Test fun emptyTrash_doesNotFollowSymlinksOutOfRoot() {
         val outside = File(root.parentFile, "disari").also { it.mkdirs() }
         val secret = File(outside, "dokunma.txt").also { it.writeText("kalmalı") }

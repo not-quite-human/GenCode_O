@@ -81,6 +81,7 @@ fun ChatScreen(
     onOpenDrawer: () -> Unit,
     onOpenServers: () -> Unit,
     onOpenSettings: () -> Unit,
+    onDraftChange: (String) -> Unit,
     onSend: (String) -> Unit,
     onStop: () -> Unit,
     onPermission: (PermissionItem, PermissionDecision) -> Unit,
@@ -127,6 +128,8 @@ fun ChatScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
         MessageInput(
+            text = state.draft,
+            onTextChange = onDraftChange,
             running = state.running,
             enabled = state.connected,
             onSend = onSend,
@@ -258,8 +261,14 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 // ---- Yazı kutusu --------------------------------------------------------------------------------
 
 @Composable
-private fun MessageInput(running: Boolean, enabled: Boolean, onSend: (String) -> Unit, onStop: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+private fun MessageInput(
+    text: String,
+    onTextChange: (String) -> Unit,
+    running: Boolean,
+    enabled: Boolean,
+    onSend: (String) -> Unit,
+    onStop: () -> Unit,
+) {
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -268,7 +277,7 @@ private fun MessageInput(running: Boolean, enabled: Boolean, onSend: (String) ->
         ) {
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = onTextChange,
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(stringResource(R.string.chat_input_hint)) },
                 maxLines = 6,
@@ -289,7 +298,6 @@ private fun MessageInput(running: Boolean, enabled: Boolean, onSend: (String) ->
                 FilledIconButton(
                     onClick = {
                         onSend(text)
-                        text = ""
                     },
                     enabled = enabled && text.isNotBlank(),
                     modifier = Modifier.size(52.dp),
