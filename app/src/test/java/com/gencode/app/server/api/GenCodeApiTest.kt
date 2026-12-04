@@ -77,3 +77,25 @@ class GenCodeApiTest {
         assertFalse(tokensEqual("", "abc"))
     }
 }
+
+class GenCodeApiTokenRotationTest {
+    @Test
+    fun rotatedTokenInvalidatesOldOneImmediately() = testApplication {
+        var current = "old-token"
+        application {
+            gencodeModule(
+                ApiDeps(
+                    token = current, version = "t", deviceName = "d", startedAtMillis = 0,
+                    snapshot = { OpenCodeSnapshot(running = false, activeModel = null) },
+                    tokenProvider = { current },
+                ),
+            )
+        }
+        suspend fun status(token: String) =
+            client.get("/status") { header(HttpHeaders.Authorization, "Bearer $token") }.status
+        assertEquals(HttpStatusCode.OK, status("old-token"))
+        current = "new-token"
+        assertEquals(HttpStatusCode.Unauthorized, status("old-token"))
+        assertEquals(HttpStatusCode.OK, status("new-token"))
+    }
+}

@@ -47,6 +47,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gencode.app.R
 import com.gencode.app.core.settings.SettingsRepository
+import com.gencode.app.server.files.StorageAccess
+import com.gencode.app.server.pairing.PairingCard
 import com.gencode.app.server.runtime.KtorState
 import com.gencode.app.server.runtime.ServerRuntime
 import com.gencode.app.server.service.PowerSettings
@@ -75,7 +77,9 @@ fun ServerDashboard() {
 
     StatusCard(ui, onStart = vm::startServer, onStop = vm::stopServer)
     AddressCard(ui)
+    PairingCard(ui, onRegenerateToken = vm::regenerateToken)
     OptionsCard(ui, vm, context)
+    FilesCard(ui, vm, context)
     TokenCard(ui, vm, context)
     LogCard(ui.logs)
 }
@@ -268,12 +272,6 @@ private fun TokenCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: Co
                 OutlinedButton(onClick = { token?.let { copySensitive(context, it) } }, enabled = token != null) {
                     Text(stringResource(R.string.setup_copy))
                 }
-                OutlinedButton(onClick = vm::regenerateToken, enabled = !ui.serviceActive && token != null) {
-                    Text(stringResource(R.string.dash_token_regen))
-                }
-            }
-            if (ui.serviceActive) {
-                Text(stringResource(R.string.dash_token_regen_locked), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -312,4 +310,38 @@ private fun copySensitive(context: Context, text: String) {
         }
     }
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
+/** Dosya API'si: tam depolama izni durumu (yoksa ayar ekranına götürür) ve düzenlenebilir kök listesi. */
+@Composable
+private fun FilesCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: Context) {
+    val roots by vm.fileRoots.collectAsStateWithLifecycle()
+    var text by rememberSaveable(roots) { mutableStateOf(roots.joinToString("\n")) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.dash_files), style = MaterialTheme.typography.titleMedium)
+            if (ui.probe.storageGranted) {
+                Text(stringResource(R.string.dash_files_granted), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    stringResource(R.string.dash_files_missing),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Button(onClick = { context.startActivity(StorageAccess.settingsIntent(context)) }) {
+                    Text(stringResource(R.string.dash_files_open_settings))
+                }
+            }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.dash_files_roots)) },
+                supportingText = { Text(stringResource(R.string.dash_files_roots_hint)) },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedButton(onClick = { vm.saveFileRoots(text) }) { Text(stringResource(R.string.dash_files_save)) }
+        }
+    }
 }

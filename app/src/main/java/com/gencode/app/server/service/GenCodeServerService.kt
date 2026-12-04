@@ -21,6 +21,14 @@ import com.gencode.app.R
 import com.gencode.app.server.api.ApiDeps
 import com.gencode.app.server.api.GenCodeKtorServer
 import com.gencode.app.server.api.OpenCodeInfo
+import com.gencode.app.server.files.FileDeps
+import com.gencode.app.server.files.FileService
+import com.gencode.app.server.files.PathGuard
+import com.gencode.app.server.files.StorageAccess
+import com.gencode.app.server.pairing.DeviceName
+import com.gencode.app.server.proxy.OpenCodeEndpoint
+import com.gencode.app.server.proxy.OpenCodeProxy
+import com.gencode.app.server.proxy.TermuxOpenCodeLauncher
 import com.gencode.app.server.runtime.KtorState
 import com.gencode.app.server.runtime.ServerRuntime
 import kotlinx.coroutines.CancellationException
@@ -31,6 +39,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +59,7 @@ class GenCodeServerService : Service() {
 
     private var bootJob: Job? = null
     private var server: GenCodeKtorServer? = null
+    private var proxy: OpenCodeProxy? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     @Volatile private var stopping = false
@@ -85,6 +96,8 @@ class GenCodeServerService : Service() {
     override fun onDestroy() {
         scope.cancel()
         releaseWakeLock()
+        proxy?.close()
+        proxy = null
         // Sistem servisi doğrudan öldürdüyse portu serbest bırak.
         server?.let { s -> CoroutineScope(Dispatchers.IO).launch { runCatching { s.stop() } } }
         server = null
@@ -99,10 +112,20 @@ class GenCodeServerService : Service() {
         val repo = app.settingsRepository
         val bridge = app.termuxBridge
         val port = repo.serverPort.first()
-        val token = repo.getOrCreateServerToken()
+        // Token canlı izlenir: panelden yenilenince eski token durdurmadan geçersiz olur.
+        val tokenState = MutableStateFlow(repo.getOrCreateServerToken())
+        launch { repo.serverToken.filterNotNull().collect { tokenState.value = it } }
 
         acquireWakeLock()
         ServerRuntime.log("Servis başladı.")
+
+        // OpenCode proxy katmanı: tek HTTP istemcisi + tek SSE bağlantısı + otomatik yeniden başlatma.
+        val openCodeProxy = OpenCodeProxy.create(
+            endpoint = OpenCodeEndpoint(bridge.config.baseUrl, bridge.config.password),
+            launcher = TermuxOpenCodeLauncher(bridge),
+            log = ServerRuntime::log,
+        )
+        proxy = openCodeProxy
 
         // OpenCode'u arka planda başlat (60 sn'ye kadar sürebilir); Ktor'u bekletmesin.
         launch {
@@ -115,18 +138,30 @@ class GenCodeServerService : Service() {
                     else -> "OpenCode başlatılamadı: ${r.reason} ${r.detail.orEmpty()}".trim()
                 },
             )
+            // Başlatma sonucu ne olursa olsun olay akışını dinlemeye başla; kopukluk olursa hub kendisi yeniden dener.
+            openCodeProxy.start()
         }
 
         // Ktor
         ServerRuntime.setKtor(KtorState.Starting)
         val info = OpenCodeInfo(bridge)
+        // Dosya API'si: kökler ayarlardan canlı okunur (düzenleyince yeniden başlatma gerekmez).
+        val rootsState = MutableStateFlow(repo.fileRoots.first())
+        launch { repo.fileRoots.collect { rootsState.value = it } }
+        val fileDeps = FileDeps(
+            service = FileService(PathGuard(roots = { rootsState.value })),
+            storageAccessGranted = { StorageAccess.isGranted(applicationContext) },
+        )
         val deps = ApiDeps(
-            token = token,
+            token = tokenState.value,
+            tokenProvider = { tokenState.value },
             version = appVersionName(),
             deviceName = deviceName(),
             startedAtMillis = System.currentTimeMillis(),
             snapshot = info::snapshot,
             log = ServerRuntime::log,
+            proxy = openCodeProxy.deps,
+            files = fileDeps,
         )
         val ktor = GenCodeKtorServer(deps, port)
         server = ktor
@@ -166,6 +201,8 @@ class GenCodeServerService : Service() {
         scope.launch {
             runCatching { server?.stop() }
             server = null
+            proxy?.close()
+            proxy = null
             ServerRuntime.setKtor(KtorState.Stopped)
             val r = app.termuxBridge.stopOpenCode()
             ServerRuntime.log(if (r.ok) "OpenCode durduruldu." else "OpenCode durdurulamadı: ${r.detail.orEmpty()}")
@@ -260,9 +297,7 @@ class GenCodeServerService : Service() {
 
     // ---- Yardımcılar -------------------------------------------------------------------------
 
-    private fun deviceName(): String =
-        Settings.Global.getString(contentResolver, "device_name")?.takeIf { it.isNotBlank() }
-            ?: "${Build.MANUFACTURER} ${Build.MODEL}"
+    private fun deviceName(): String = DeviceName.get(this)
 
     private fun appVersionName(): String = try {
         val info = if (Build.VERSION.SDK_INT >= 33) {

@@ -21,6 +21,12 @@
     <!-- Pil optimizasyonu muafiyeti diyaloğu. (Google Play bu izni kısıtlar; yan yükleme/F-Droid için sorun değil.) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Dosya API'si (kişisel kullanım; Play Store bu izni kısıtlar). Android 11+: tam depolama erişimi. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Android 10 ve altı (minSdk 26): klasik depolama izinleri. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+
     <!-- Android 11+ paket görünürlüğü: Termux'un kurulu olup olmadığını ve servisini görebilmek için. -->
     <queries>
         <package android:name="com.termux" />
@@ -33,6 +39,7 @@
     <application
         android:name=".GenCodeApplication"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

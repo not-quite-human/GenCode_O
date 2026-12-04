@@ -8,8 +8,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gencode.app.GenCodeApplication
 import com.gencode.app.core.settings.SettingsRepository
+import com.gencode.app.server.files.StorageAccess
 import com.gencode.app.server.net.DeviceAddress
 import com.gencode.app.server.net.NetworkAddresses
+import com.gencode.app.server.pairing.DeviceName
 import com.gencode.app.server.runtime.KtorState
 import com.gencode.app.server.runtime.ServerRuntime
 import com.gencode.app.server.service.GenCodeServerService
@@ -30,6 +32,8 @@ data class DeviceProbe(
     val openCodeRunning: Boolean? = null,
     val batteryExempt: Boolean = false,
     val notificationsEnabled: Boolean = true,
+    /** Tam depolama erişimi (dosya API'si) verildi mi? */
+    val storageGranted: Boolean = false,
 )
 
 data class DashboardUi(
@@ -40,6 +44,8 @@ data class DashboardUi(
     val serviceActive: Boolean = false,
     val logs: List<String> = emptyList(),
     val probe: DeviceProbe = DeviceProbe(),
+    /** Eşleştirme QR'ında görünen cihaz adı. */
+    val deviceName: String = "",
 )
 
 class ServerDashboardViewModel(private val app: GenCodeApplication) : ViewModel() {
@@ -47,6 +53,7 @@ class ServerDashboardViewModel(private val app: GenCodeApplication) : ViewModel(
     private val repo = app.settingsRepository
     private val bridge = app.termuxBridge
     private val probe = MutableStateFlow(DeviceProbe())
+    private val deviceName = DeviceName.get(app)
 
     private val prefs = combine(repo.serverPort, repo.autoStartOnBoot, repo.serverToken) { port, auto, token ->
         Triple(port, auto, token)
@@ -56,12 +63,21 @@ class ServerDashboardViewModel(private val app: GenCodeApplication) : ViewModel(
     }
 
     val ui: StateFlow<DashboardUi> = combine(prefs, runtime, probe) { (port, auto, token), (k, active, logs), p ->
-        DashboardUi(port, auto, token, k, active, logs, p)
+        DashboardUi(port, auto, token, k, active, logs, p, deviceName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUi())
 
     init {
         // İlk çalıştırmada token'ı üret (servis de üretir; DataStore yazmaları atomik olduğundan çakışmaz).
         viewModelScope.launch { repo.getOrCreateServerToken() }
+    }
+
+    /** Dosya API'sinin izinli kökleri (ayarlardan canlı). */
+    val fileRoots: StateFlow<List<String>> = repo.fileRoots
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.DEFAULT_FILE_ROOTS)
+
+    /** Her satır bir kök; geçersiz satırlar (mutlak olmayanlar) atılır. */
+    fun saveFileRoots(text: String) {
+        viewModelScope.launch { repo.setFileRoots(text.lines()) }
     }
 
     fun refresh() {
@@ -74,6 +90,7 @@ class ServerDashboardViewModel(private val app: GenCodeApplication) : ViewModel(
                     openCodeRunning = running,
                     batteryExempt = PowerSettings.isIgnoringBatteryOptimizations(app),
                     notificationsEnabled = NotificationManagerCompat.from(app).areNotificationsEnabled(),
+                    storageGranted = StorageAccess.isGranted(app),
                 )
             }
         }
@@ -101,11 +118,14 @@ class ServerDashboardViewModel(private val app: GenCodeApplication) : ViewModel(
         viewModelScope.launch { repo.setAutoStartOnBoot(enabled) }
     }
 
+    /**
+     * Yeni token üretir. Çalışan sunucu token'ı her istekte güncel değerden okuduğu için (bkz. `ApiDeps.tokenProvider`)
+     * eski token durdurmadan, anında geçersiz olur; kumandalar yeniden eşleşmek zorundadır.
+     */
     fun regenerateToken() {
-        if (ServerRuntime.serviceActive.value) return // çalışan sunucu eski token'ı kullanır; önce durdurulmalı
         viewModelScope.launch {
             repo.regenerateServerToken()
-            ServerRuntime.log("Erişim anahtarı yenilendi.")
+            ServerRuntime.log("Erişim anahtarı yenilendi; eski anahtar geçersiz.")
         }
     }
 

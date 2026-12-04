@@ -33,3 +33,16 @@ Sunucu servisi / Ktor API:
 - Ön plan servisi deseni (bildirim kanalı, `startForeground` + servis türü, servis/arayüz arası
   StateFlow paylaşımı) android/platform-samples (Apache-2.0) `GATTServerSampleService` örneğinden
   uyarlanmıştır; servis türü `specialUse` olarak değiştirilmiştir.
+
+OpenCode proxy katmanı (`server/proxy/`, `core/api/`):
+- OpenCode uç adları, istek/yanıt şemaları, Basic auth (`opencode:<OPENCODE_PASSWORD>`) ve SSE çerçeve biçimi
+  OpenCode deposundaki (MIT) `packages/protocol/openapi.json` ve `packages/server/src/{auth,event-feed}.ts`
+  dosyalarından OKUNARAK alınmıştır; OpenCode kodu kopyalanmamıştır.
+- SSE yazımı (`id:`/`event:`/`data:` çerçevesi, `SharedFlow` ile dağıtım) ktorio/ktor-samples (Apache-2.0)
+  `sse` örneğinden, istek iletme yaklaşımı `reverse-proxy` örneğinden uyarlanmıştır.
+
+server/files/: MaterialFiles (zhanghai, GPL-3.0) yalnızca "hangi dosya işlemleri gerekir" referansı olarak incelendi; kod kopyalanmadı.
+Multipart yükleme akışı ktor-samples/youkube Upload.kt örneğinden (Apache-2.0) uyarlanmıştır.
+
+QR eşleştirme: ZXing (github.com/zxing/zxing, `core`) ve ZXing Android Embedded
+(github.com/journeyapps/zxing-android-embedded) — Apache License 2.0. Kütüphaneler Gradle ile Maven'dan çekilir (libs.versions.toml).

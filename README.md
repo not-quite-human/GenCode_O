@@ -63,6 +63,57 @@ mod değiştirme ve iki boş placeholder ekran.
 - Varsayılan komut: `proot-distro login ubuntu -- opencode serve --hostname 127.0.0.1 --port 4096`
   (`TermuxBridgeConfig` ile değiştirilebilir). Gerçekte `--detach` ve günlük yönlendirmesiyle sarmalanır; bkz. `TermuxCommands.start`.
 - OpenCode yalnızca loopback'e bağlanır; `TermuxBridgeConfig` başka adresi reddeder.
-- Güncel `opencode serve` her açılışta rastgele parola üretir. Ktor köprüsüne geçmeden önce `TermuxBridgeConfig.password`
-  (OPENCODE_PASSWORD) için sabit bir değer belirlenmeli. Sağlık kontrolü 401'i de "çalışıyor" sayar.
+- Güncel `opencode serve` her açılışta rastgele parola üretir; bu yüzden GenCode ilk açılışta bir parola üretip
+  DataStore'a kaydeder ve OpenCode'u `OPENCODE_PASSWORD` ile bu parolayla başlatır (`GenCodeApplication`).
+  Sağlık kontrolü 401'i de "çalışıyor" sayar.
 - Test için adım adım liste: `TEST_CHECKLIST.md`.
+
+## Sunucu modu: OpenCode proxy (`server/proxy/`, `core/api/`)
+
+Kumanda OpenCode'u doğrudan görmez; GenCode sunucusunun sade API'sini kullanır (hepsi `Authorization: Bearer <token>`):
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/sessions` | Oturum listesi (`?limit=&directory=&search=`) |
+| `POST /api/sessions` | Yeni oturum (`{title?, directory?, model?, agent?}`), 201 |
+| `POST /api/sessions/{id}/prompt` | Yönerge (`{text, model?, delivery?}`), 202; yanıt SSE ile gelir |
+| `POST /api/sessions/{id}/abort` | Çalışanı durdur |
+| `GET /api/events` | SSE olay akışı (`?sessionId=` ile süzülebilir) |
+| `POST /api/permissions/{id}` | İzne yanıt (`{decision: once|always|reject}`) |
+
+- OpenCode tarafı **v2 API**'dir (`/api/session`, `/api/event`, Basic auth); eşleştirme tek yerde: `HttpOpenCodeGateway` +
+  `OpenCodeEventTranslator`. Ortak modeller `core/api/` (kumanda da kullanır).
+- OpenCode'un tek SSE bağlantısı `OpenCodeEventHub` ile tüm kumandalara dağıtılır; kopunca yeniden bağlanır,
+  `OpenCodeSupervisor` OpenCode'u otomatik yeniden başlatmayı dener. OpenCode kapalıyken istekler `503` + `Retry-After` döner.
+- Akış canlıdır (replay yok): `stream.ready` / `opencode.status{resync:true}` geldiğinde oturum durumu `GET /api/sessions` ile tazelenmeli.
+- Sınama: `PROXY_TESTLERI.md` (curl) ve `tools/fake_opencode.py` (model gerektirmeyen sahte OpenCode).
+
+## Sunucu modu: Dosya API'si
+
+`server/files/` — tabletin dosyalarını yöneten `/api/files...` uçları (listele, indir, akışlı yükle, taşı, kopyala,
+yeniden adlandır, klasör aç, çöpe at / çöpü boşalt). Tüm yollar `PathGuard` ile canonical hale getirilir; izinli kökler
+dışına çıkan her istek 403 döner. Ayrıntı ve curl örnekleri: `DOSYA_API_TESTLERI.md`.
+
+## Eşleştirme (QR)
+
+**Sunucu (tablet):** Sunucu ekranındaki *Eşleştirme* kartında **Eşleştir** QR kodu gösterir. İçerik:
+`{"v":1,"name":"<cihaz adı>","hosts":["100.x.x.x","192.168.x.x"],"port":8080,"token":"<token>"}`
+(Tailscale IP'si listenin başında). QR görünürken ekran görüntüsü engellenir (FLAG_SECURE) ve 2 dk sonra gizlenir.
+**Token'ı yenile** yeni token üretir; çalışan sunucu token'ı her istekte güncel değerden okuduğu için eski token
+durdurmadan anında geçersiz olur ve kumandalar yeniden eşleşmek zorunda kalır.
+
+**Kumanda (telefon):** Kayıtlı tablet yoksa "Tabletteki QR kodu okut" ekranı açılır (elle IP/port/token girişi de var).
+Birden fazla tablet kaydedilebilir. Bağlanırken `hosts` sırayla denenir (`GET /health`), ilk yanıt veren kullanılır, sonra
+token `/status` ile doğrulanır. Hata: "Tablet kapalı olabilir veya Tailscale bağlı değil." (token reddedilirse ayrı bir uyarı).
+
+| Dosya | Görev |
+|---|---|
+| `core/pairing/PairingPayload.kt` | QR JSON'u: üretme, ayrıştırma, doğrulama |
+| `core/pairing/PairedServerRepository.kt` | Eşleşmiş tabletlerin şifreli deposu |
+| `core/pairing/AndroidSecureStorage.kt` | Android Keystore AES-256-GCM + SharedPreferences |
+| `client/connection/ConnectionManager.kt`, `OkHttpServerProbe.kt` | Sıralı host denemesi, bağlantı durumu |
+| `client/PairingScreen.kt`, `ClientHomeScreen.kt`, `ClientViewModel.kt` | QR okuma (zxing-android-embedded), elle giriş, tablet listesi |
+| `server/pairing/PairingCard.kt`, `QrCodeGenerator.kt` | QR üretme (zxing core), Eşleştir / Token'ı yenile |
+
+Bilinen sınır: token yenilenmeden önce açılmış uzun ömürlü bir SSE (`/api/events`) bağlantısı, kopana kadar açık kalabilir;
+yeni istekler eski token ile reddedilir.

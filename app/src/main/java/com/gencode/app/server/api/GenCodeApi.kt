@@ -16,6 +16,10 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import com.gencode.app.server.files.FileDeps
+import com.gencode.app.server.files.fileRoutes
+import com.gencode.app.server.proxy.ProxyDeps
+import com.gencode.app.server.proxy.proxyRoutes
 import io.ktor.server.plugins.origin
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
@@ -32,6 +36,15 @@ class ApiDeps(
     val clock: () -> Long = System::currentTimeMillis,
     val snapshot: suspend () -> OpenCodeSnapshot,
     val log: (String) -> Unit = {},
+    /** OpenCode proxy katmanı (/api/...). Null ise yalnızca /health ve /status vardır. */
+    val proxy: ProxyDeps? = null,
+    /** Dosya API'si (/api/files...). Null ise bu uçlar yoktur. */
+    val files: FileDeps? = null,
+    /**
+     * Geçerli token'ı her istekte okur. Çalışırken token yenilenirse eskisi anında geçersiz olur.
+     * Varsayılan: sabit [token].
+     */
+    val tokenProvider: () -> String = { token },
 ) {
     init {
         require(token.isNotEmpty()) { "Token boş olamaz" }
@@ -55,7 +68,7 @@ fun Application.gencodeModule(deps: ApiDeps) {
         bearer(AUTH_BEARER) {
             realm = "GenCode"
             authenticate { credential ->
-                if (tokensEqual(credential.token, deps.token)) UserIdPrincipal("gencode-client") else null
+                if (tokensEqual(credential.token, deps.tokenProvider())) UserIdPrincipal("gencode-client") else null
             }
         }
     }
@@ -82,6 +95,8 @@ private fun Route.protectedRoutes(deps: ApiDeps) {
             ),
         )
     }
+    deps.proxy?.let { proxyRoutes(it) }
+    deps.files?.let { fileRoutes(it) }
 }
 
 /** Zamanlama sızıntısına karşı sabit zamanlı karşılaştırma. */
