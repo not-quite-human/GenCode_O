@@ -97,6 +97,11 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
 
+    // Markdown (Sohbet ekranı)
+    implementation(libs.markdown.renderer)
+    implementation(libs.markdown.renderer.m3)
+    implementation(libs.markdown.renderer.code)
+
     // QR
     implementation(libs.zxing.core)
     implementation(libs.zxing.android.embedded)

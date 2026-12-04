@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_chat">Chat</string>
+    <string name="chat_tab_files">Files</string>
+    <string name="chat_tab_models">Models</string>
+    <string name="chat_coming_soon">Coming soon</string>
+
+    <string name="chat_title_default">Chat</string>
+    <string name="chat_open_sessions">Sessions</string>
+    <string name="chat_open_servers">Servers</string>
+    <string name="chat_more">More</string>
+    <string name="chat_drawer_title">Sessions</string>
+    <string name="chat_new_session">New session</string>
+    <string name="chat_refresh">Refresh</string>
+    <string name="chat_untitled_session">Untitled session</string>
+    <string name="chat_session_running">Running</string>
+    <string name="chat_no_sessions">No sessions yet.</string>
+
+    <string name="chat_empty_title">What do you want to do?</string>
+    <string name="chat_empty_body">Type a prompt below; a session is created automatically.</string>
+
+    <string name="chat_input_hint">Type a prompt…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_jump_bottom">Jump to bottom</string>
+
+    <string name="chat_bar_not_connected">Not connected to the server.</string>
+    <string name="chat_bar_connecting">Connecting…</string>
+    <string name="chat_bar_reconnecting">Connection lost. Retrying in %2$d s (attempt %1$d).</string>
+    <string name="chat_bar_retry_now">Retry now</string>
+    <string name="chat_bar_unauthorized">The server rejected the token. You need to pair again.</string>
+    <string name="chat_bar_servers">Servers</string>
+
+    <string name="chat_reasoning">Reasoning</string>
+    <string name="chat_reasoning_live">Thinking…</string>
+
+    <string name="chat_tool_preparing">preparing</string>
+    <string name="chat_tool_running">running</string>
+    <string name="chat_tool_failed">failed</string>
+    <string name="chat_tool_interrupted">interrupted</string>
+    <string name="chat_tool_command">Command</string>
+    <string name="chat_tool_output">Output</string>
+    <string name="chat_tool_input">Input</string>
+    <string name="chat_tool_default_name">tool</string>
+    <string name="chat_output_truncated">(output truncated)</string>
+    <string name="chat_diff_stats">+%1$d  −%2$d</string>
+    <string name="chat_diff_more">… %1$d more lines</string>
+    <string name="chat_expand">Expand</string>
+    <string name="chat_collapse">Collapse</string>
+
+    <string name="chat_perm_title">Permission requested: %1$s</string>
+    <string name="chat_perm_allow">Allow</string>
+    <string name="chat_perm_deny">Deny</string>
+    <string name="chat_perm_always">Always allow for this session</string>
+    <string name="chat_perm_allowed">Allowed</string>
+    <string name="chat_perm_denied">Denied</string>
+    <string name="chat_perm_always_allowed">Always allowed</string>
+    <string name="chat_perm_sending">Sending reply…</string>
+
+    <string name="chat_send_failed">Not sent: %1$s</string>
+    <string name="chat_error_title">Error (%1$s)</string>
+    <string name="chat_err_create_session">Could not create session: %1$s</string>
+    <string name="chat_err_send">Could not send prompt: %1$s</string>
+    <string name="chat_err_stop">Could not stop: %1$s</string>
+    <string name="chat_err_permission">Could not send permission reply: %1$s</string>
+</resources>

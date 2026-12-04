@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_chat">Sohbet</string>
+    <string name="chat_tab_files">Dosyalar</string>
+    <string name="chat_tab_models">Modeller</string>
+    <string name="chat_coming_soon">Yakında</string>
+
+    <string name="chat_title_default">Sohbet</string>
+    <string name="chat_open_sessions">Oturumlar</string>
+    <string name="chat_open_servers">Sunucular</string>
+    <string name="chat_more">Diğer</string>
+    <string name="chat_drawer_title">Oturumlar</string>
+    <string name="chat_new_session">Yeni oturum</string>
+    <string name="chat_refresh">Yenile</string>
+    <string name="chat_untitled_session">Adsız oturum</string>
+    <string name="chat_session_running">Çalışıyor</string>
+    <string name="chat_no_sessions">Henüz oturum yok.</string>
+
+    <string name="chat_empty_title">Ne yapmak istersin?</string>
+    <string name="chat_empty_body">Aşağıya bir yönerge yaz; oturum otomatik açılır.</string>
+
+    <string name="chat_input_hint">Yönerge yaz…</string>
+    <string name="chat_send">Gönder</string>
+    <string name="chat_stop">Durdur</string>
+    <string name="chat_jump_bottom">En alta git</string>
+
+    <string name="chat_bar_not_connected">Sunucuya bağlı değil.</string>
+    <string name="chat_bar_connecting">Bağlanıyor…</string>
+    <string name="chat_bar_reconnecting">Bağlantı koptu. %2$d sn içinde yeniden denenecek (deneme %1$d).</string>
+    <string name="chat_bar_retry_now">Şimdi dene</string>
+    <string name="chat_bar_unauthorized">Sunucu token\'ı reddetti. Yeniden eşleştirmen gerekiyor.</string>
+    <string name="chat_bar_servers">Sunucular</string>
+
+    <string name="chat_reasoning">Düşünce</string>
+    <string name="chat_reasoning_live">Düşünüyor…</string>
+
+    <string name="chat_tool_preparing">hazırlanıyor</string>
+    <string name="chat_tool_running">çalışıyor</string>
+    <string name="chat_tool_failed">başarısız</string>
+    <string name="chat_tool_interrupted">yarım kaldı</string>
+    <string name="chat_tool_command">Komut</string>
+    <string name="chat_tool_output">Çıktı</string>
+    <string name="chat_tool_input">Girdi</string>
+    <string name="chat_tool_default_name">araç</string>
+    <string name="chat_output_truncated">(çıktı kısaltıldı)</string>
+    <string name="chat_diff_stats">+%1$d  −%2$d</string>
+    <string name="chat_diff_more">… %1$d satır daha</string>
+    <string name="chat_expand">Aç</string>
+    <string name="chat_collapse">Kapat</string>
+
+    <string name="chat_perm_title">İzin isteniyor: %1$s</string>
+    <string name="chat_perm_allow">Onayla</string>
+    <string name="chat_perm_deny">Reddet</string>
+    <string name="chat_perm_always">Bu oturum için hep onayla</string>
+    <string name="chat_perm_allowed">Onaylandı</string>
+    <string name="chat_perm_denied">Reddedildi</string>
+    <string name="chat_perm_always_allowed">Hep onaylandı</string>
+    <string name="chat_perm_sending">Yanıt gönderiliyor…</string>
+
+    <string name="chat_send_failed">Gönderilemedi: %1$s</string>
+    <string name="chat_error_title">Hata (%1$s)</string>
+    <string name="chat_err_create_session">Oturum açılamadı: %1$s</string>
+    <string name="chat_err_send">Yönerge gönderilemedi: %1$s</string>
+    <string name="chat_err_stop">Durdurulamadı: %1$s</string>
+    <string name="chat_err_permission">İzin yanıtı gönderilemedi: %1$s</string>
+</resources>

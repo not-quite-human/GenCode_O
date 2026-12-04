@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,16 +51,32 @@ fun ClientHomeScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) 
     val vm: ClientViewModel = viewModel(factory = ClientViewModel.Factory)
     val ui by vm.ui.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Bağlıyken Sohbet/Dosyalar/Modeller kabuğu açılır; "Sunucular" ile bu liste elle açılabilir.
+    var showServers by rememberSaveable { mutableStateOf(false) }
+    val connected = ui.connection is ConnectionState.Connected
 
     BackHandler(enabled = adding && ui.servers.isNotEmpty()) {
         adding = false
         vm.clearPairError()
+    }
+    BackHandler(enabled = showServers && connected && !adding) { showServers = false }
+
+    if (connected && !adding && !showServers) {
+        ClientMainScreen(onOpenServers = { showServers = true }, onOpenSettings = onOpenSettings, modifier = modifier)
+        return
     }
 
     Scaffold(
         modifier = modifier,
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = {
+                    if (showServers && connected) {
+                        IconButton(onClick = { showServers = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    }
+                },
                 title = { Text(stringResource(R.string.client_title)) },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
@@ -74,14 +91,14 @@ fun ClientHomeScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) 
             !ui.loaded -> Box(content, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             ui.servers.isEmpty() || adding -> PairingScreen(
                 error = ui.pairError,
-                onScanned = { raw -> vm.onQrScanned(raw) { adding = false } },
-                onManual = { n, h, p, t -> vm.onManualEntry(n, h, p, t) { adding = false } },
+                onScanned = { raw -> vm.onQrScanned(raw) { adding = false; showServers = false } },
+                onManual = { n, h, p, t -> vm.onManualEntry(n, h, p, t) { adding = false; showServers = false } },
                 onBack = if (ui.servers.isNotEmpty()) ({ adding = false; vm.clearPairError() }) else null,
                 modifier = content,
             )
             else -> ServerList(
                 ui = ui,
-                onSelect = vm::select,
+                onSelect = { showServers = false; vm.select(it) },
                 onForget = vm::forget,
                 onRetry = vm::retry,
                 onAdd = { adding = true },
