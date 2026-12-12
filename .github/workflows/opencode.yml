@@ -1,9 +1,11 @@
 # GenCode GitHub görevleri: issue/PR yorumlarında /opencode veya /oc.
 # Gereken kurulum:
-#   1. https://github.com/apps/opencode-agent uygulamasını bu repoya kur.
-#   2. Repo → Settings → Secrets and variables → Actions:
+#   1. Repo → Settings → Secrets and variables → Actions:
 #      - Secret: OPENCODE_API_KEY (OpenCode Console / Zen anahtarı)
 #      - İsteğe bağlı Variable: OPENCODE_MODEL (varsayılan: opencode/deepseek-v4.1-flash-free)
+#   2. OpenCode GitHub App gerekmez: use_github_token ile GitHub'ın kendi GITHUB_TOKEN'ı kullanılır.
+#      (opencode-agent uygulamasının kurulum sonrası yönlendirdiği workers.dev adresi ölü;
+#      bu yüzden App + OIDC yerine doğrudan token modu seçildi.)
 # GenCode uygulamasındaki "GitHub görevleri" bu dosyayı arar; adı opencode.yml kalmalı.
 name: opencode
 
@@ -25,19 +27,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      id-token: write
-      contents: read
+      contents: write
+      pull-requests: write
+      issues: write
     steps:
       - name: Repoyu çek
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
-          persist-credentials: false
+
+      - name: Git kimliğini ayarla
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: OpenCode çalıştır
         uses: anomalyco/opencode/github@latest
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           model: ${{ vars.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash-free' }}
+          use_github_token: true
           # Proje kuralları AGENTS.md'den otomatik okunur; ek yönerge gerekmez.
