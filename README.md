@@ -5,8 +5,8 @@ Kotlin + Jetpack Compose ile yazılmış tek bir Android uygulaması, iki mod:
 - **Sunucu (tablet):** Termux/proot-distro içindeki OpenCode'u yönetir, Ktor ile HTTP API sunar.
 - **Kumanda (telefon):** Tailscale IP'si üzerinden sunucuya bağlanır (Sohbet, Dosyalar, Modeller).
 
-Bu iskelet: mod seçim ekranı, DataStore'a kayıt, açılışta doğrudan ilgili moda geçiş, Ayarlar'dan
-mod değiştirme ve iki boş placeholder ekran.
+Hazır olanlar: mod seçimi, QR ile eşleştirme, Sohbet, Dosyalar ve Modeller ekranları; sunucuda OpenCode proxy'si,
+dosya API'si ve ücretsiz kotası biten sağlayıcıdan sıradakine otomatik geçiş.
 
 ## Paket yapısı (`com.gencode.app`)
 
@@ -16,8 +16,12 @@ mod değiştirme ve iki boş placeholder ekran.
 | `server/` | SUNUCU modu: kurulum rehberi + OpenCode denetim paneli |
 | `server/termux/` | `TermuxBridge` (RUN_COMMAND köprüsü), komut üreticileri, modeller |
 | `server/setup/` | Termux kurulum ekranı (kopyalanabilir komutlar) |
-| `client/` | KUMANDA modu (şimdilik placeholder) |
-| `ui/theme`, `ui/components` | Tema (Jetchat'ten uyarlandı), ortak bileşenler |
+| `server/proxy/`, `server/files/` | OpenCode proxy'si (`/api/sessions`, `/api/events`), dosya API'si |
+| `server/models/` | Sağlayıcı geçişi: `ProviderManager`, kota tanıma, `/api/models` uçları |
+| `server/team/` | Ekip: oturumlar arası aktarım motoru `TeamRelay`, `/api/team` uçları |
+| `client/team/` | KUMANDA Ekip ekranı (Sohbet üst çubuğundaki Ekip düğmesiyle açılır) |
+| `client/` | KUMANDA modu: eşleştirme, Sohbet (`chat/`), Dosyalar (`files/`), Modeller (`models/`) |
+| `ui/theme`, `ui/components` | AMOLED tema, Haze cam yüzeyleri, logo, hareket ayarı (bkz. `docs/TASARIM_PLANI.md`) |
 | `ui/navigation`, `ui/selection`, `ui/settings` | Rotalar, mod seçimi, ayarlar |
 
 ## Gereksinimler
@@ -51,8 +55,7 @@ mod değiştirme ve iki boş placeholder ekran.
 - Düz HTTP (cleartext) trafiği açıktır, çünkü kumanda sunucuya Tailscale IP'siyle HTTP üzerinden
   bağlanır; trafik Tailscale tüneli içinde şifrelidir. Ayrıntı: `res/xml/network_security_config.xml`.
 - Release için `isMinifyEnabled` şimdilik kapalıdır.
-- Ktor server'ı Android'de başlatırken ihtiyaç olursa SLF4J için `slf4j-android` gibi bir bağlayıcı
-  eklenecek; iskelette sunucu henüz başlatılmıyor.
+- Ktor sunucusu SUNUCU modundaki ön plan servisinde (`GenCodeServerService`) çalışır.
 - Lisans/kaynak: `NOTICE` dosyasına bak.
 
 ## Sunucu modu: Termux köprüsü
@@ -88,11 +91,103 @@ Kumanda OpenCode'u doğrudan görmez; GenCode sunucusunun sade API'sini kullanı
 - Akış canlıdır (replay yok): `stream.ready` / `opencode.status{resync:true}` geldiğinde oturum durumu `GET /api/sessions` ile tazelenmeli.
 - Sınama: `PROXY_TESTLERI.md` (curl) ve `tools/fake_opencode.py` (model gerektirmeyen sahte OpenCode).
 
+## GitHub görevleri (`client/github/`)
+
+Git sekmesindeki **GitHub görevleri** bölümü, OpenCode'un GitHub entegrasyonunu (https://opencode.ai/docs/github/)
+telefondan kullanmak içindir. Kumanda doğrudan api.github.com ile konuşur; sunucuya (tablete) bağlı olmak gerekmez.
+
+- Kullanıcı yalnızca seçili repolara izin veren bir **fine-grained token** girer (Issues ve Pull requests okuma/yazma,
+  Actions okuma). Token `GitHubTokenStore` ile Android Keystore'da (AES-256-GCM, ayrı anahtar) şifreli saklanır.
+- Token doğrulanır (`GET /user`, son kullanma tarihi `github-authorization-token-expiration` başlığından), erişilen repolar
+  listelenir (`GET /user/repos`), seçili repoda `.github/workflows/opencode.yml` aranır (`GET .../actions/workflows`).
+  Yoksa kurulum adımları gösterilir.
+- Workflow hazırsa **talimat gönderme** açılır: repodaki açık issue/PR'lar listelenir (`GET .../issues?state=open`),
+  seçilene `/opencode <talimat>` yorumu atılır (`POST .../issues/{n}/comments`).
+- Gönderilen talimatlar telefonda saklanır ve 10 saniyede bir izlenir (`GitHubTaskTracker`): OpenCode workflow'unun
+  `issue_comment` çalışmaları yorum zamanından sonrası için okunur (`GET .../actions/workflows/{id}/runs`), yorumdan sonra
+  başlayan ilk (atlanmamış) çalışma göreve bağlanır ve durumu Bekliyor / Çalışıyor / Başarılı / Hatalı olarak gösterilir.
+  Görev bitince ya da bir saat geçince izleme durur.
+- OpenCode'un açtığı PR'lar (`opencode/` dalı ya da `opencode-agent[bot]`) listelenir (`GET .../pulls?state=all`). Issue'ya
+  verilen talimatın PR'ı dal adındaki `issue<n>` ya da gövdedeki `#<n>` ile bulunur; PR'a verilen talimatta sonuç PR'ın kendisidir.
+
+## Sağlayıcı geçişi ve Modeller ekranı (`server/models/`, `client/models/`)
+
+Ücretsiz kotası biten sağlayıcıdan öncelik listesinde sıradaki **farklı** sağlayıcıya otomatik geçilir
+(ör. Gemini → OpenRouter → Groq → OpenCode Zen). Aynı sağlayıcının birden çok hesabını döndürmek kullanım şartlarına
+aykırıdır; GenCode bunu yapmaz ("dolu" işareti sağlayıcı düzeyindedir).
+
+- **API anahtarları OpenCode'da kalır.** Sağlayıcılar tabletteki OpenCode'a `/connect` (ya da `opencode auth login`)
+  ile bir kez bağlanır; özel sağlayıcılar `~/.config/opencode/opencode.json` → `providers`. GenCode yalnızca hangi
+  modelin kullanılacağını seçer (`POST /api/session/{id}/model`) ve listeyi `GET /api/model` ile okur.
+- Sıra, "dolu" işaretleri ve sıfırlama saati DataStore'da (`provider_state`) saklanır.
+- Kota tanıma (`QuotaDetector`): OpenCode'un `Session.StructuredError` alanları (`type`, `status`, `retryAfterMs`).
+  `provider.quota`, `provider.free-limit`, `provider.go-limit`... (OpenCode yeniden denemez) hemen; `provider.rate-limit`
+  (OpenCode ~10 kez yeniden dener) 3. denemede ya da sağlayıcı ≥60 sn beklemek isterse OpenCode kesilip geçilir.
+  Yedek: HTTP 429/402 ve "quota / rate limit / resource exhausted" metinleri.
+- Hata gelince: sağlayıcı dolu işaretlenir (hatadaki süre kadar; yoksa bir sonraki sıfırlama saatine kadar, varsayılan 03:00),
+  sıradaki model seçilir, son yönerge yeni modelle otomatik yeniden gönderilir (yönerge başına en fazla 5 kez).
+  Hepsi doluysa `providers_exhausted` olayı ve en erken açılış zamanı; yeni yönergeler `503 providers_exhausted` alır.
+- Liste boşsa eski davranış sürer: OpenCode kendi modelini kullanır.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/models` | Liste + durum (`active` / `ready` / `exhausted`, `reopensAtMillis`) + OpenCode'daki kullanılabilir modeller |
+| `PUT /api/models/order` | Listenin tamamı yeni sırayla (`{entries, resetHour?}`); ekleme/çıkarma da bununla |
+| `POST /api/models/active` | Elle aktif yap (`{providerId, modelId}`); doluysa işareti kaldırır |
+
+SSE olayları: `provider_switched` (`from`, `to`, `reason`, `message`, `reopensAtMillis`, `resent`) ve `providers_exhausted`.
+Kumandada Modeller ekranı sürükle-bırak ([Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable), Apache-2.0)
+ile sıralar; geçişte Sohbet'te ince bir bilgi satırı çıkar ("Gemini kotası doldu, OpenRouter'a geçildi").
+Test senaryoları ve sahte 429: `MODELLER_TESTLERI.md`.
+
+## Ekip: oturumlar arası aktarım (`server/team/`)
+
+Bir **ekip**, sırayla çalışan OpenCode oturumlarından oluşur (2–6 üye; her üyenin bir rolü, isteğe bağlı rol talimatı ve
+sağlayıcı/modeli vardır). `TeamRelay`, `ProviderManager` ile aynı yapıdadır: ayar DataStore'da (`team_config`), çalışma
+durumu bellektedir; OpenCode olaylarını sırayla dinler.
+
+- Başlatınca her üye için yeni bir oturum açılır ("Ekip · Kod yazan" gibi) ve ilk yönerge ilk üyeye gider. Her üyenin
+  ilk mesajının başına rolü, ekip sırası ve bitiş sözcüğü eklenir.
+- Cevabı beklenen oturum `idle` olunca son asistan mesajının metni sıradaki üyeye "‹rol› şunu yazdı:" diye iletilir;
+  sonuncudan sonra ilk üyeye dönülür. Metin olayları kaçtıysa oturum geçmişinden okunur.
+- **Durma:** cevap bitiş sözcüğünü içerirse (varsayılan `BİTTİ`; büyük/küçük harf ve ı/i farkı gözetilmez, sözcük
+  olarak aranır) ya da döngü sınırına gelinirse (her üyenin bir cevabı = bir tur, 1–20) ekip `finished` olur. Kullanıcı
+  durdurursa çalışan oturum da kesilir (`stopped`). Hata, silinen oturum ya da dışarıdan kesme `failed` / `stopped` yapar.
+- Yönergeler sağlayıcı geçişinden geçer: modeli seçilmeyen üye aktif modeli kullanır; kota dolarsa geçiş yönergeyi
+  yeniden gönderir ve ekip beklemeye devam eder.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/team` | Ayar + durum (`idle` / `running` / `finished` / `stopped` / `failed`), üyelerin oturumları, tur, giden mesajlar |
+| `PUT /api/team` | Ayarı kaydet (`{members, maxRounds, stopWord, directory?}`); çalışırken `409 team_running` |
+| `POST /api/team/start` | Başlat (`{prompt, config?}`); çalışırken `409` |
+| `POST /api/team/stop` | Durdur |
+
+SSE olayı: `team.updated` (`state`, `revision`, yeni `message`); kumanda bunu görünce `GET /api/team` okur.
+
+**Kumandada Ekip ekranı:** Sohbet sekmesinin üst çubuğundaki Ekip düğmesiyle açılır (alt çubuğa yeni sekme eklenmez,
+geri tuşu sohbete döner). Üyeler eklenir / çıkarılır / yukarı-aşağı taşınır; her üyeye rol, isteğe bağlı talimat ve
+model (OpenCode'un listesinden ya da "aktif model") verilir; döngü sınırı ve bitiş sözcüğü ayarlanır. İlk öneri:
+Kod yazan → İnceleyen → Test eden. Başlat ayarı kaydedip motoru çalıştırır; ekip çalışırken kurulum kilitlenir,
+ekran 1,5 sn'de bir yoklanarak giden mesajlar canlı gösterilir (dururken 10 sn).
+
 ## Sunucu modu: Dosya API'si
 
 `server/files/` — tabletin dosyalarını yöneten `/api/files...` uçları (listele, indir, akışlı yükle, taşı, kopyala,
 yeniden adlandır, klasör aç, çöpe at / çöpü boşalt). Tüm yollar `PathGuard` ile canonical hale getirilir; izinli kökler
 dışına çıkan her istek 403 döner. Ayrıntı ve curl örnekleri: `DOSYA_API_TESTLERI.md`.
+
+## Git ve Terminal (`server/git/`, `server/terminal/`, `client/git/`, `client/terminal/`)
+
+- **Git**: `/api/git/...` uçları git'i OpenCode'un çalıştığı proot Ubuntu içinde Termux üzerinden çalıştırır
+  (`TermuxGitRunner`). Gereken: Ubuntu'da `apt install git`, bir kez `git config --global user.name/user.email`;
+  push/pull için SSH anahtarı ya da kimlik bilgisi kaydedici (parola sorusu kapalıdır, eksikse hata döner).
+  Pull yalnızca ileri sarar (`--ff-only`); push'tan önce kumanda onay sorar.
+- **Terminal**: kabuk OpenCode'un PTY API'siyle (`/api/pty`) sunucuda açılır; GenCode bunu
+  `WS /api/terminals/{id}/connect` olarak token korumalı şekilde kumandaya taşır. Terminal sunucuda yaşar:
+  kumanda kopup geri gelince aynı kabuğa bağlanır ve ekran saklanan çıktıdan yeniden kurulur. Kumandadaki
+  ekran küçük bir VT100/xterm öykünücüsüdür (`TerminalEmulator`). PTY API'si olmayan eski OpenCode
+  sürümlerinde "OpenCode'u güncelle" hatası gösterilir.
 
 ## Eşleştirme (QR)
 
@@ -117,3 +212,17 @@ token `/status` ile doğrulanır. Hata: "Tablet kapalı olabilir veya Tailscale 
 
 Bilinen sınır: token yenilenmeden önce açılmış uzun ömürlü bir SSE (`/api/events`) bağlantısı, kopana kadar açık kalabilir;
 yeni istekler eski token ile reddedilir.
+
+## CI (GitHub Actions)
+
+`.github/workflows/android.yml` her push ve pull request'te şunları yapar:
+
+- `./gradlew :app:testDebugUnitTest` ile tüm birim testlerini çalıştırır, raporları `test-raporlari` artifact'ı olarak yükler.
+- `./gradlew :app:assembleDebug` ile debug APK'yı derler ve `gencode-debug-apk` artifact'ı olarak yükler (Actions sekmesi → ilgili çalıştırma → Artifacts).
+- Repo secret'larında `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` tanımlıysa imzalı release APK da üretir.
+- `v*` biçiminde bir etiket gönderildiğinde (ör. `git tag v0.1.0 && git push origin v0.1.0`) APK'ları GitHub Release'e ekler.
+
+## Debug APK güncelleme ve uzaktan aç/kapa
+
+- **Debug APK üzerine kurulum:** Debug APK artık repodaki sabit `app/debug.keystore` ile imzalanır (herkese açık Android debug anahtarı, gizli değildir) ve `versionCode` CI çalıştırma numarasından gelir. Böylece her yeni debug APK bir öncekinin üzerine verileri silmeden kurulur. Daha önce rastgele anahtarla imzalanmış eski bir debug sürümü kuruluysa **yalnızca bir kez** kaldırıp yeniden kurman gerekir.
+- **Uzaktan durdur / başlat:** Kumanda → Sunucular ekranındaki "Sunucuyu uzaktan yönet" kartı tabletteki OpenCode'u ve izlemeyi durdurur / yeniden başlatır (`POST /api/power/stop`, `POST /api/power/start`, `GET /api/power`; Bearer token ister). API (Ktor) açık kalır ki tekrar başlatılabilsin. Tailscale'e dokunulmaz (Android başka bir uygulamanın VPN'ini kapatamaz). Kapalıyken OpenCode'a giden istekler otomatik başlatmayı tetiklemez, `server_stopped` hatası döner.

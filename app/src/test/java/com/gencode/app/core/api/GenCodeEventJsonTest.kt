@@ -28,6 +28,12 @@ class GenCodeEventJsonTest {
             GenCodeEvent.PermissionAsked("per_1", "ses_1", "bash", listOf("rm -rf x"), "onay?"),
             GenCodeEvent.PermissionReplied("per_1", "ses_1", PermissionDecision.REJECT),
             GenCodeEvent.Error(null, null, "provider", "mesaj"),
+            GenCodeEvent.Error("ses_1", "msg_1", "provider.quota", "kota", status = 429, retryAfterMs = 1_000),
+            GenCodeEvent.SessionState("ses_1", SessionRunState.FAILED, "kota", errorKind = "provider.quota", errorStatus = 429),
+            GenCodeEvent.ProviderSwitched(
+                "ses_1", ModelEntry("google", "g"), ModelEntry("openrouter", "o"), "quota", "Gemini kotası doldu", 5L, resent = true,
+            ),
+            GenCodeEvent.ProvidersExhausted("ses_1", "hepsi dolu", 9L, "Gemini"),
         )
         for (e in events) {
             val text = json.encodeToString(GenCodeEvent.serializer(), e)

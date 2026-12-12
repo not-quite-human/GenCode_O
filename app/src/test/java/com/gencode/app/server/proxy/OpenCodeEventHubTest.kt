@@ -52,8 +52,9 @@ class OpenCodeEventHubTest {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { hub.events.collect { seqs += it.seq } }
         hub.start(scope)
         awaitUntil { seqs.size >= 3 }
-        assertEquals(seqs.sorted(), seqs.toList())
-        assertEquals(seqs.size, seqs.toSet().size)
+        val snap = synchronized(seqs) { seqs.toList() }
+        assertEquals(snap.sorted(), snap)
+        assertEquals(snap.size, snap.toSet().size)
         hub.stop()
     }
 
@@ -65,7 +66,8 @@ class OpenCodeEventHubTest {
 
         awaitUntil { hub.sessionIdForPermission("per_1") != null }
         assertEquals("ses_1", hub.sessionIdForPermission("per_1"))
-        assertTrue(events.any { it is GenCodeEvent.PermissionAsked })
+        // İzin önce hafızaya kaydedilir, olay hemen ardından yayınlanır: toplayıcıya ulaşmasını da bekle.
+        awaitUntil { synchronized(events) { events.any { it is GenCodeEvent.PermissionAsked } } }
         hub.stop()
     }
 
@@ -80,7 +82,9 @@ class OpenCodeEventHubTest {
         hub.start(scope)
 
         awaitUntil { hub.connected.value }
-        val statuses = events.filterIsInstance<GenCodeEvent.OpenCodeStatus>().map { it.running }
+        // `connected` olay toplayıcıya ulaşmadan true olabilir: "bağlandı" durum olayının da gelmesini bekle.
+        awaitUntil { synchronized(events) { events.any { it is GenCodeEvent.OpenCodeStatus && it.running } } }
+        val statuses = synchronized(events) { events.filterIsInstance<GenCodeEvent.OpenCodeStatus>().map { it.running } }
         assertEquals(listOf(false, true), statuses)
         awaitUntil { launcher.starts.get() >= 1 }
         assertTrue(source.opened >= 2)
@@ -102,7 +106,7 @@ class OpenCodeEventHubTest {
         val events = collect(hub)
         hub.start(scope)
 
-        awaitUntil { events.any { it is GenCodeEvent.PermissionAsked } }
+        awaitUntil { synchronized(events) { events.any { it is GenCodeEvent.PermissionAsked } } }
         assertEquals("ses_9", hub.sessionIdForPermission("per_9"))
         hub.stop()
     }

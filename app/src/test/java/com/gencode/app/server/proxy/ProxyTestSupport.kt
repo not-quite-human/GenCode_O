@@ -1,5 +1,6 @@
 package com.gencode.app.server.proxy
 
+import com.gencode.app.core.api.AvailableModel
 import com.gencode.app.core.api.CreateSessionRequest
 import com.gencode.app.core.api.GenCodeEvent
 import com.gencode.app.core.api.PermissionDecision
@@ -21,6 +22,8 @@ class FakeGateway : OpenCodeGateway {
     var abortResult = true
     var replies = mutableListOf<Triple<String, String, PermissionDecision>>()
     var pending: List<GenCodeEvent.PermissionAsked> = emptyList()
+    var models: () -> List<AvailableModel> = { emptyList() }
+    val aborted = mutableListOf<String>()
 
     override suspend fun listSessions(limit: Int?, directory: String?, search: String?) = sessions()
 
@@ -35,13 +38,53 @@ class FakeGateway : OpenCodeGateway {
         return PromptResponse(sessionId, "msg_1")
     }
 
-    override suspend fun abort(sessionId: String) = abortResult
+    var history: (String, Int) -> com.gencode.app.core.api.SessionHistoryResponse =
+        { id, _ -> com.gencode.app.core.api.SessionHistoryResponse(id, emptyList()) }
+    override suspend fun sessionHistory(sessionId: String, limit: Int) = history(sessionId, limit)
+
+    var diffs: (String, Boolean) -> List<com.gencode.app.core.api.FileChange> = { _, _ -> emptyList() }
+    override suspend fun sessionDiff(sessionId: String, wholeSession: Boolean) = diffs(sessionId, wholeSession)
+
+    var usage: (String) -> com.gencode.app.core.api.SessionUsage = { com.gencode.app.core.api.SessionUsage(it) }
+    override suspend fun sessionUsage(sessionId: String) = usage(sessionId)
+
+    var deleted = mutableListOf<String>()
+    override suspend fun deleteSession(sessionId: String) { deleted += sessionId }
+
+    override suspend fun abort(sessionId: String): Boolean {
+        aborted += sessionId
+        return abortResult
+    }
 
     override suspend fun replyPermission(sessionId: String, permissionId: String, decision: PermissionDecision) {
         replies += Triple(sessionId, permissionId, decision)
     }
 
     override suspend fun listPendingPermissions() = pending
+
+    var formReplies = mutableListOf<Triple<String, String, kotlinx.serialization.json.JsonObject?>>()
+    var pendingForms: List<GenCodeEvent.FormAsked> = emptyList()
+    var providers: List<com.gencode.app.core.api.ProviderInfo> = emptyList()
+    var savedKeys = mutableListOf<Triple<String, String, String?>>()
+
+    override suspend fun replyForm(sessionId: String, formId: String, answer: kotlinx.serialization.json.JsonObject) {
+        formReplies += Triple(sessionId, formId, answer)
+    }
+
+    override suspend fun cancelForm(sessionId: String, formId: String) {
+        formReplies += Triple(sessionId, formId, null)
+    }
+
+    override suspend fun listPendingForms() = pendingForms
+
+    override suspend fun listProviders() = providers
+
+    override suspend fun saveApiKey(providerId: String, apiKey: String, label: String?): String {
+        savedKeys += Triple(providerId, apiKey, label)
+        return providerId
+    }
+
+    override suspend fun listModels() = models()
 }
 
 /** Sıradaki bağlantı için hazırlanmış akışı verir; kuyruk boşalınca sonsuza kadar bekleyen bir akış açar. */
@@ -117,4 +160,16 @@ object Raw {
         """{"id":"evt_10","created":10,"type":"session.execution.failed","data":{"sessionID":"ses_1","error":{"type":"provider","message":"API anahtarı geçersiz"}}}"""
     const val EXEC_INTERRUPTED =
         """{"id":"evt_11","created":11,"type":"session.execution.interrupted","data":{"sessionID":"ses_1","reason":"user"}}"""
+
+    // ---- Sahte 429 (sağlayıcı kotası / hız sınırı). Biçim: openapi.json → Session.StructuredError. ----
+
+    /** Gemini'nin günlük ücretsiz kotası bitti: 429 + RESOURCE_EXHAUSTED, OpenCode `provider.quota` olarak sınıflar ve yeniden denemez. */
+    const val STEP_FAILED_QUOTA_429 =
+        """{"id":"evt_20","created":20,"type":"session.step.failed","durable":{"aggregateID":"ses_1","seq":20,"version":1},"data":{"sessionID":"ses_1","assistantMessageID":"msg_2","error":{"type":"provider.quota","message":"You exceeded your current quota, please check your plan and billing details.","status":429,"response":{"body":"{\"error\":{\"code\":429,\"status\":\"RESOURCE_EXHAUSTED\"}}"}}}}"""
+    const val EXEC_FAILED_QUOTA_429 =
+        """{"id":"evt_21","created":21,"type":"session.execution.failed","durable":{"aggregateID":"ses_1","seq":21,"version":1},"data":{"sessionID":"ses_1","error":{"type":"provider.quota","message":"You exceeded your current quota, please check your plan and billing details.","status":429}}}"""
+
+    /** Hız sınırı: OpenCode yeniden deneme planlıyor (deneme 3), sağlayıcı 30 sn beklenmesini istedi. */
+    const val RETRY_RATE_LIMIT_429 =
+        """{"id":"evt_22","created":22,"type":"session.retry.scheduled","durable":{"aggregateID":"ses_1","seq":22,"version":1},"data":{"sessionID":"ses_1","assistantMessageID":"msg_2","attempt":3,"at":1765000000000,"error":{"type":"provider.rate-limit","message":"Rate limit reached for model","status":429,"retryAfterMs":30000}}}"""
 }

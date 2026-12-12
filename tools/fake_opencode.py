@@ -6,7 +6,16 @@ Gerçek OpenCode'un yerine 127.0.0.1:4096'da çalışır (Termux'ta `pkg install
 Uç adları ve gövdeler opencode `packages/protocol/openapi.json` dosyasından alınmıştır.
 Yönerge metninde "izin" geçerse sahte bir izin isteği (permission.asked) üretir ve yanıt bekler.
 
-Kullanım:  OPENCODE_PASSWORD=sifre python3 fake_opencode.py [port]
+Sağlayıcı geçişini (failover) denemek için sahte 429:
+  - FAKE_QUOTA=google,openrouter   bu sağlayıcıların modelleri her yönergede kota hatası verir
+                                   (session.step.failed + session.execution.failed, type=provider.quota, status=429)
+  - FAKE_RATE_LIMIT=groq           bu sağlayıcı hız sınırına takılır (session.retry.scheduled, type=provider.rate-limit,
+                                   status=429, retryAfterMs=30000; kesilmezse ~3 sn sonra execution.failed)
+  - Yönerge metninde "429" geçerse o anki sağlayıcı bir kez kota hatası verir.
+  - Çalışırken değiştirmek için:  POST /fake/quota  {"quota":["google"],"rate_limit":[]}
+  - GET /api/model ve /api/provider sahte bir model kataloğu döndürür (Modeller ekranı "Model ekle" listesi).
+
+Kullanım:  OPENCODE_PASSWORD=sifre FAKE_QUOTA=google python3 fake_opencode.py [port]
 """
 import base64, json, os, queue, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +27,24 @@ DIR = "/root/proje"
 lock = threading.Lock()
 sessions, pending, running, waiters, subs = {}, {}, set(), {}, []
 counter = [0]
+
+PROVIDERS = [
+    {"id": "google", "name": "Google", "activation": "auto", "package": "fake"},
+    {"id": "openrouter", "name": "OpenRouter", "activation": "auto", "package": "fake"},
+    {"id": "groq", "name": "Groq", "activation": "auto", "package": "fake"},
+    {"id": "opencode", "name": "OpenCode Zen", "activation": "auto", "package": "fake"},
+]
+MODELS = [
+    {"id": "gemini-2.5-flash", "providerID": "google", "name": "Gemini 2.5 Flash", "enabled": True},
+    {"id": "gemini-2.5-pro", "providerID": "google", "name": "Gemini 2.5 Pro", "enabled": True},
+    {"id": "deepseek/deepseek-chat-v3:free", "providerID": "openrouter", "name": "DeepSeek V3 (free)", "enabled": True},
+    {"id": "llama-3.3-70b-versatile", "providerID": "groq", "name": "Llama 3.3 70B", "enabled": True},
+    {"id": "big-pickle", "providerID": "opencode", "name": "Big Pickle", "enabled": True},
+    {"id": "disabled-model", "providerID": "groq", "name": "Kapalı", "enabled": False},
+]
+def env_set(name):
+    return {p.strip() for p in os.environ.get(name, "").split(",") if p.strip()}
+QUOTA, RATE_LIMIT = env_set("FAKE_QUOTA"), env_set("FAKE_RATE_LIMIT")
 
 def nid(prefix):
     counter[0] += 1
@@ -32,11 +59,43 @@ def emit(type_, data):
 def session_info(sid):
     return sessions[sid]
 
+def provider_of(sid):
+    return (sessions.get(sid, {}).get("model") or {}).get("providerID")
+
+def fail_quota(sid, mid, provider):
+    err = {"type": "provider.quota", "status": 429,
+           "message": f"[{provider}] You exceeded your current quota, please check your plan and billing details.",
+           "response": {"body": json.dumps({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}})}}
+    emit("session.step.failed", {"sessionID": sid, "assistantMessageID": mid, "error": err})
+    running.discard(sid)
+    emit("session.execution.failed", {"sessionID": sid, "error": {k: v for k, v in err.items() if k != "response"}})
+
+def fail_rate_limit(sid, mid, provider, run):
+    err = {"type": "provider.rate-limit", "status": 429, "retryAfterMs": 30000,
+           "message": f"[{provider}] Rate limit reached for requests"}
+    alive = lambda: sid in running and runs.get(sid) == run  # GenCode kestiyse (interrupt) dur
+    for attempt in (2, 3, 4):
+        if not alive(): return
+        emit("session.retry.scheduled", {"sessionID": sid, "assistantMessageID": mid, "attempt": attempt,
+             "at": int(time.time() * 1000) + 1000, "error": err})
+        time.sleep(1)
+    if alive():
+        running.discard(sid)
+        emit("session.execution.failed", {"sessionID": sid, "error": err})
+
+runs = {}
+
 def run_agent(sid, text):
     mid = nid("msg")
+    run = runs[sid] = nid("run")
     running.add(sid)
     emit("session.execution.started", {"sessionID": sid})
     time.sleep(0.3)
+    provider = provider_of(sid)
+    if provider in QUOTA or "429" in text:
+        return fail_quota(sid, mid, provider)
+    if provider in RATE_LIMIT:
+        return fail_rate_limit(sid, mid, provider, run)
     for i, w in enumerate(["Merhaba, ", "bu bir ", "sahte yanıt."]):
         emit("session.text.delta", {"sessionID": sid, "assistantMessageID": mid, "ordinal": 0, "delta": w})
         time.sleep(0.3)
@@ -97,6 +156,12 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         if method == "GET" and p == "/api/info": return self.send(200, {"version": "fake-2.4.3", "pid": os.getpid()})
         if method == "GET" and p == "/api/model/default": return self.send(200, {"data": None, "location": {"directory": DIR}})
+        if method == "GET" and p == "/api/model": return self.send(200, {"data": MODELS, "location": {"directory": DIR}})
+        if method == "GET" and p == "/api/provider": return self.send(200, {"data": PROVIDERS, "location": {"directory": DIR}})
+        if method == "POST" and p == "/fake/quota":
+            b = self.body()
+            QUOTA.clear(); QUOTA.update(b.get("quota", [])); RATE_LIMIT.clear(); RATE_LIMIT.update(b.get("rate_limit", []))
+            return self.send(200, {"quota": sorted(QUOTA), "rate_limit": sorted(RATE_LIMIT)})
         if method == "GET" and p == "/api/session": return self.send(200, {"data": list(sessions.values()), "cursor": {}})
         if method == "POST" and p == "/api/session":
             b = self.body(); sid = nid("ses"); now = int(time.time() * 1000)
@@ -152,5 +217,6 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self): self.route("POST")
 
 if __name__ == "__main__":
-    print(f"Sahte OpenCode 127.0.0.1:{PORT} (parola: {'var' if PASSWORD else 'yok'})", flush=True)
+    print(f"Sahte OpenCode 127.0.0.1:{PORT} (parola: {'var' if PASSWORD else 'yok'}; "
+          f"kota: {sorted(QUOTA) or '-'}; hız sınırı: {sorted(RATE_LIMIT) or '-'})", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

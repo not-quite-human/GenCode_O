@@ -201,7 +201,7 @@ fun FilesScreen(
                 onCopy = { vm.setClipboard(ClipOp.COPY) },
                 onDelete = { dialog = FilesDialog.ConfirmDelete },
                 onRename = {
-                    state.entries.firstOrNull { it.path in state.selected }?.let { dialog = FilesDialog.Rename(it) }
+                    state.knownEntries.firstOrNull { it.path in state.selected }?.let { dialog = FilesDialog.Rename(it) }
                 },
                 onDownload = { withDownloadPermission { vm.downloadSelected() } },
             )
@@ -557,7 +557,7 @@ private fun BreadcrumbBar(crumbs: List<Crumb>, onNavigate: (String) -> Unit) {
             }
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable(enabled = !last) { onNavigate(c.path) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
@@ -586,9 +586,13 @@ private fun BreadcrumbBar(crumbs: List<Crumb>, onNavigate: (String) -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowseList(state: FilesUiState, vm: FilesViewModel) {
-    val visible = remember(state.entries, state.sort, state.query) { FileLogic.arrange(state.entries, state.sort, state.query) }
+    val source = state.browseSource
+    val visible = remember(source, state.sort, state.query) { FileLogic.arrange(source, state.sort, state.query) }
+    // Arama sonuçları alt klasörlerden de gelir: her satırda bulunduğu klasör gösterilir.
+    val searchMode = state.query.isNotBlank() && state.searchResults != null
     when {
         state.error != null -> ErrorView(state.error, showUp = state.path.isNotEmpty(), onRetry = vm::reload, onUp = vm::goUp)
+        visible.isEmpty() && state.searching -> CenterText(stringResource(R.string.files_searching))
         visible.isEmpty() && !state.loading -> CenterText(
             stringResource(if (state.query.isNotBlank()) R.string.files_no_match else R.string.files_empty),
         )
@@ -596,11 +600,25 @@ private fun BrowseList(state: FilesUiState, vm: FilesViewModel) {
             val atRoots = state.path.isEmpty()
             val internal = stringResource(R.string.files_internal_storage)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                if (state.query.isNotBlank() && (state.searching || state.searchTruncated)) {
+                    item(key = "search-status") {
+                        Text(
+                            stringResource(
+                                if (state.searching) R.string.files_searching
+                                else R.string.files_search_truncated,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 items(visible, key = { it.path }) { e ->
                     val selected = e.path in state.selected
                     FileRow(
                         title = if (atRoots && e.path == FileLogic.INTERNAL_STORAGE) internal else e.name,
                         subtitle = when {
+                            searchMode -> FileLogic.searchLocation(e.path, state.path)
                             atRoots -> e.path
                             e.type == "dir" -> FileLogic.formatDate(e.modifiedAt)
                             else -> listOf(FileLogic.formatSize(e.size), FileLogic.formatDate(e.modifiedAt)).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -611,7 +629,7 @@ private fun BrowseList(state: FilesUiState, vm: FilesViewModel) {
                             if (state.selecting) vm.toggleSelect(e.path) else vm.openEntry(e)
                         },
                         // Kökler seçilemez/taşınamaz/silinemez.
-                        onLongClick = if (atRoots) null else ({ vm.toggleSelect(e.path) }),
+                        onLongClick = if (atRoots && !searchMode) null else ({ vm.toggleSelect(e.path) }),
                     )
                 }
             }
@@ -706,7 +724,7 @@ private fun Thumbnail(entry: FileEntry, thumbs: ThumbnailLoader) {
     if (b != null) {
         Image(
             bitmap = b, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)),
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
         )
     } else {
         Icon(FileIcons.Image, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -717,7 +735,12 @@ private fun Thumbnail(entry: FileEntry, thumbs: ThumbnailLoader) {
 
 @Composable
 private fun PasteBar(op: ClipOp, count: Int, canPaste: Boolean, onPaste: () -> Unit, onCancel: () -> Unit) {
-    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -741,7 +764,12 @@ private fun PasteBar(op: ClipOp, count: Int, canPaste: Boolean, onPaste: () -> U
 
 @Composable
 private fun TrashActionBar(count: Int, onRestore: () -> Unit, onDeleteForever: () -> Unit) {
-    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

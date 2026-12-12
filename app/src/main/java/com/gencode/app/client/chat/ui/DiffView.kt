@@ -29,10 +29,7 @@ import com.gencode.app.R
 import com.gencode.app.client.chat.data.DiffLine
 import com.gencode.app.client.chat.data.DiffLineType
 
-private val AddedBg = Color(0xFF2EA043).copy(alpha = 0.24f)
-private val RemovedBg = Color(0xFFF85149).copy(alpha = 0.24f)
-private val AddedFg = Color(0xFF3FB950)
-private val RemovedFg = Color(0xFFF85149)
+// Eklenen = nane, silinen = gül; açık temada koyulaştırılmış tonlar (ui/theme/Theme.kt GenCodeColors).
 
 /**
  * Diff görünümü: eklenen satırlar yeşil, silinenler kırmızı. Uzun satırlar yatay kayar.
@@ -45,9 +42,11 @@ fun DiffView(lines: List<DiffLine>, modifier: Modifier = Modifier, maxLines: Int
         val maxNo = shown.maxOfOrNull { maxOf(it.oldNo ?: 0, it.newNo ?: 0) } ?: 0
         maxOf(2, maxNo.toString().length)
     }
+    val addedFg = com.gencode.app.ui.theme.GenCodeColors.added
+    val removedFg = com.gencode.app.ui.theme.GenCodeColors.removed
     val mono = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp)
 
-    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         val viewport = maxWidth
         SelectionContainer {
             Column(
@@ -58,8 +57,8 @@ fun DiffView(lines: List<DiffLine>, modifier: Modifier = Modifier, maxLines: Int
             ) {
                 shown.forEach { line ->
                     val (bg, fg, marker) = when (line.type) {
-                        DiffLineType.ADDED -> Triple(AddedBg, AddedFg, "+")
-                        DiffLineType.REMOVED -> Triple(RemovedBg, RemovedFg, "−")
+                        DiffLineType.ADDED -> Triple(addedFg.copy(alpha = 0.14f), addedFg, "+")
+                        DiffLineType.REMOVED -> Triple(removedFg.copy(alpha = 0.14f), removedFg, "−")
                         DiffLineType.CONTEXT -> Triple(Color.Transparent, MaterialTheme.colorScheme.onSurface, " ")
                         DiffLineType.HUNK, DiffLineType.META ->
                             Triple(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), MaterialTheme.colorScheme.primary, " ")

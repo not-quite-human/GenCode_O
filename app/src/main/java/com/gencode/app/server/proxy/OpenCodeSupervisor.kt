@@ -24,6 +24,9 @@ sealed interface RestartOutcome {
     /** Zaten bir başlatma denemesi sürüyor. */
     data object InProgress : RestartOutcome
 
+    /** Sunucu uzaktan durduruldu; kumanda "başlat" diyene kadar otomatik başlatma yapılmaz. */
+    data object Paused : RestartOutcome
+
     /** Son denemeden beri bekleme süresi dolmadı. */
     data class CoolingDown(val retryInSeconds: Int, val lastFailure: String?) : RestartOutcome
 }
@@ -54,8 +57,12 @@ class OpenCodeSupervisor(
     /** Son başarısız denemenin nedeni; başarılı bağlantıdan sonra null. */
     val lastFailure: String? get() = synchronized(lock) { failure }
 
+    /** true iken [requestRestart] hiçbir şey başlatmaz ([RestartOutcome.Paused] döner). */
+    @Volatile var paused: Boolean = false
+
     /** [force] true ise (ör. parola uyuşmazlığı) ilk denemede de `restart` kullanılır. */
     fun requestRestart(reason: String, force: Boolean = false): RestartOutcome = synchronized(lock) {
+        if (paused) return RestartOutcome.Paused
         if (job?.isActive == true) return RestartOutcome.InProgress
         val now = clock()
         val last = lastAttemptAt

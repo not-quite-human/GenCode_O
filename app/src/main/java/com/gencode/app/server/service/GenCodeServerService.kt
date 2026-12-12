@@ -18,16 +18,21 @@ import androidx.core.content.ContextCompat
 import com.gencode.app.GenCodeApplication
 import com.gencode.app.MainActivity
 import com.gencode.app.R
+import com.gencode.app.core.settings.settingsDataStore
 import com.gencode.app.server.api.ApiDeps
 import com.gencode.app.server.api.GenCodeKtorServer
+import com.gencode.app.core.api.PowerResponse
 import com.gencode.app.server.api.OpenCodeInfo
+import com.gencode.app.server.api.PowerControl
 import com.gencode.app.server.files.FileDeps
 import com.gencode.app.server.files.FileService
 import com.gencode.app.server.files.PathGuard
 import com.gencode.app.server.files.StorageAccess
 import com.gencode.app.server.pairing.DeviceName
+import com.gencode.app.server.models.DataStoreProviderStore
 import com.gencode.app.server.proxy.OpenCodeEndpoint
 import com.gencode.app.server.proxy.OpenCodeProxy
+import com.gencode.app.server.team.DataStoreTeamStore
 import com.gencode.app.server.proxy.TermuxOpenCodeLauncher
 import com.gencode.app.server.runtime.KtorState
 import com.gencode.app.server.runtime.ServerRuntime
@@ -39,11 +44,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * SUNUCU modunun kalbi: ön plan servisi + Ktor + OpenCode yönetimi.
@@ -63,6 +72,10 @@ class GenCodeServerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     @Volatile private var stopping = false
+
+    /** Kumandadan "kapat" denildi: OpenCode ve izleme durdu, yalnızca Ktor açık (kumanda geri açabilsin). */
+    @Volatile private var remotePaused = false
+    private val powerMutex = Mutex()
     @Volatile private var openCodeRunning: Boolean? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -123,6 +136,10 @@ class GenCodeServerService : Service() {
         val openCodeProxy = OpenCodeProxy.create(
             endpoint = OpenCodeEndpoint(bridge.config.baseUrl, bridge.config.password),
             launcher = TermuxOpenCodeLauncher(bridge),
+            // Sağlayıcı/model sırası ve "dolu" işaretleri ayarlarla aynı DataStore'da saklanır.
+            providerStore = DataStoreProviderStore(applicationContext.settingsDataStore),
+            // Ekip ayarı (üyeler, döngü sınırı, bitiş sözcüğü) da aynı DataStore'da.
+            teamStore = DataStoreTeamStore(applicationContext.settingsDataStore),
             log = ServerRuntime::log,
         )
         proxy = openCodeProxy
@@ -156,24 +173,75 @@ class GenCodeServerService : Service() {
             token = tokenState.value,
             tokenProvider = { tokenState.value },
             version = appVersionName(),
+            power = powerControl(bridge, openCodeProxy),
             deviceName = deviceName(),
             startedAtMillis = System.currentTimeMillis(),
             snapshot = info::snapshot,
             log = ServerRuntime::log,
             proxy = openCodeProxy.deps,
             files = fileDeps,
+            terminal = com.gencode.app.server.terminal.TerminalDeps(
+                com.gencode.app.server.terminal.OpenCodeTerminalBackend(
+                    com.gencode.app.server.proxy.OpenCodeEndpoint(bridge.config.baseUrl, bridge.config.password),
+                ),
+            ),
+            git = com.gencode.app.server.git.GitDeps(
+                com.gencode.app.server.git.GitService(com.gencode.app.server.git.TermuxGitRunner(bridge)),
+            ),
         )
         val ktor = GenCodeKtorServer(deps, port)
         server = ktor
         try {
-            ktor.start()
-            ServerRuntime.setKtor(KtorState.Running(port))
-            ServerRuntime.log("Ktor 0.0.0.0:$port üzerinde dinliyor.")
+            ServerRuntime.log("Ktor başlatılıyor (port $port)…")
+            // Engelleyen bir bağlama ("Başlıyor…"da sonsuza kadar kalmasın) zaman aşımıyla Hata'ya düşsün.
+            // Ayrı kapsam: başarısız olursa runServer'ı da iptal etmesin, hata aşağıda yakalansın.
+            val starting = CoroutineScope(Dispatchers.IO).async { ktor.start() }
+            if (withTimeoutOrNull(KTOR_START_TIMEOUT_MS) { starting.await() } == null) {
+                // Teşhis 1: Ktor gerçekte dinliyor mu? (başlatma "dönmese" de sunucu ayakta olabilir)
+                val listening = withContext(Dispatchers.IO) {
+                    runCatching {
+                        (java.net.URL("http://127.0.0.1:$port/health").openConnection() as java.net.HttpURLConnection).run {
+                            connectTimeout = 1_500; readTimeout = 1_500
+                            responseCode.also { disconnect() }
+                        }
+                    }
+                }
+                ServerRuntime.log("Ktor port yoklaması (/health): ${listening.fold({ "HTTP $it" }, { it.javaClass.simpleName + ": " + it.message })}")
+                // Teşhis 2: Ktor/korutin çerçevesi içeren iş parçacıkları ve nerede bekledikleri.
+                Thread.getAllStackTraces().entries
+                    .filter { (_, st) -> st.any { "io.ktor" in it.className } }
+                    .take(3)
+                    .forEach { (t, st) ->
+                        ServerRuntime.log("Thread ${t.name} [${t.state}]")
+                        st.take(8).forEach { ServerRuntime.log("  at $it") }
+                    }
+                if (listening.getOrNull() != null) {
+                    // Başlatma çağrısı dönmedi ama sunucu ayakta ve yanıt veriyor: çalışıyor say.
+                    ServerRuntime.setKtor(KtorState.Running(port))
+                    ServerRuntime.log("Ktor başlatma çağrısı dönmedi ama port yanıt veriyor; çalışıyor kabul edildi.")
+                } else {
+                    runCatching { ktor.stop() }
+                    server = null
+                    val msg = "Ktor ${KTOR_START_TIMEOUT_MS / 1000} sn içinde başlamadı"
+                    ServerRuntime.setKtor(KtorState.Failed(msg))
+                    ServerRuntime.log("Ktor başlatılamadı: $msg")
+                }
+            } else {
+                ServerRuntime.setKtor(KtorState.Running(port))
+                ServerRuntime.log("Ktor 0.0.0.0:$port üzerinde dinliyor.")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             server = null
-            val msg = e.message ?: e.javaClass.simpleName
+            // Sınıf adı + kök neden: mesaj boş/belirsiz olsa bile hatanın ne olduğu görünsün (ör. BindException: Address already in use).
+            var root: Throwable = e
+            while (root.cause != null && root.cause !== root) root = root.cause!!
+            val msg = buildString {
+                append(e.javaClass.simpleName)
+                e.message?.let { append(": ").append(it) }
+                if (root !== e) append(" ← ").append(root.javaClass.simpleName).append(root.message?.let { ": $it" }.orEmpty())
+            }
             ServerRuntime.setKtor(KtorState.Failed(msg))
             ServerRuntime.log("Ktor başlatılamadı: $msg")
         }
@@ -191,6 +259,66 @@ class GenCodeServerService : Service() {
             wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
             delay(MONITOR_INTERVAL_MS)
         }
+    }
+
+    /** Kumandadan aç/kapa. Tailscale'e dokunulmaz; kapalıyken Ktor açık kalır ki "başlat" gelebilsin. */
+    private fun powerControl(bridge: com.gencode.app.server.termux.TermuxBridge, proxy: OpenCodeProxy) = object : PowerControl {
+        override suspend fun state() = snapshot(bridge)
+
+        override suspend fun stop(): PowerResponse = powerMutex.withLock {
+            if (!remotePaused) {
+                remotePaused = true
+                ServerRuntime.log("Uzaktan kapatma isteği: OpenCode durduruluyor…")
+                proxy.pause()
+                val r = bridge.stopOpenCode()
+                ServerRuntime.log(if (r.ok) "OpenCode durduruldu." else "OpenCode durdurulamadı: ${r.detail.orEmpty()}")
+                openCodeRunning = false
+                refreshNotification()
+            }
+            snapshot(bridge)
+        }
+
+        override suspend fun start(): PowerResponse = powerMutex.withLock {
+            if (remotePaused) {
+                ServerRuntime.log("Uzaktan açma isteği: OpenCode başlatılıyor…")
+                val r = bridge.startOpenCode()
+                ServerRuntime.log(
+                    when {
+                        r.ok -> "OpenCode başlatıldı."
+                        else -> "OpenCode başlatılamadı: ${r.reason} ${r.detail.orEmpty()}".trim()
+                    },
+                )
+                remotePaused = false
+                proxy.resume()
+                refreshNotification()
+            }
+            snapshot(bridge)
+        }
+
+        override suspend fun restart(): PowerResponse = powerMutex.withLock {
+            ServerRuntime.log("Uzaktan yeniden başlatma isteği: OpenCode yeniden başlatılıyor…")
+            proxy.pause()
+            // Durdurma adımı başarısız olsa bile (ör. süreç zaten ölmüş) en azından başlatmayı dene.
+            val r = bridge.restartOpenCode().let { if (it.ok) it else bridge.startOpenCode() }
+            ServerRuntime.log(
+                when {
+                    r.ok -> "OpenCode yeniden başlatıldı."
+                    else -> "OpenCode yeniden başlatılamadı: ${r.reason} ${r.detail.orEmpty()}".trim()
+                },
+            )
+            remotePaused = false
+            proxy.resume()
+            openCodeRunning = null // izleme döngüsü gerçek durumu bir sonraki turda yazar
+            refreshNotification()
+            snapshot(bridge)
+        }
+
+        override fun isPaused(): Boolean = remotePaused
+
+        private suspend fun snapshot(b: com.gencode.app.server.termux.TermuxBridge) = PowerResponse(
+            state = if (remotePaused) PowerResponse.STOPPED else PowerResponse.RUNNING,
+            openCodeRunning = b.isOpenCodeRunning(),
+        )
     }
 
     private fun shutdown() {
@@ -318,6 +446,7 @@ class GenCodeServerService : Service() {
         private const val CHANNEL_ID = "gencode_server"
         private const val NOTIFICATION_ID = 1001
         private const val MONITOR_INTERVAL_MS = 10_000L
+        private const val KTOR_START_TIMEOUT_MS = 20_000L
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L
 
         /** Servisi ön planda başlatır (uygulama ön plandayken ya da BOOT_COMPLETED içinde çağrılmalı). */

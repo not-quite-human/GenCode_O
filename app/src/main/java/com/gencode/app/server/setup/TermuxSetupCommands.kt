@@ -7,8 +7,13 @@ package com.gencode.app.server.setup
 object TermuxSetupCommands {
     const val FDROID_URL = "https://f-droid.org/packages/com.termux/"
 
+    /** Tailscale indirme sayfası; Android'de Play Store / APK yönlendirmesini kendisi yapar. */
+    const val TAILSCALE_URL = "https://tailscale.com/download/android"
+
     const val ALLOW_EXTERNAL_APPS =
-        "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings"
+        "mkdir -p ~/.termux && touch ~/.termux/termux.properties && " +
+            "(grep -q '^allow-external-apps *= *true' ~/.termux/termux.properties || " +
+            "echo 'allow-external-apps=true' >> ~/.termux/termux.properties) && termux-reload-settings"
 
     const val INSTALL_PROOT_DISTRO = "pkg update -y && pkg install -y proot-distro"
 

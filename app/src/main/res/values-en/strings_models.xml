@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="models_title">Models</string>
+    <string name="models_refresh">Refresh</string>
+    <string name="models_add">Add model</string>
+    <string name="models_add_title">Add model</string>
+    <string name="models_search">Search (provider or model)</string>
+    <string name="models_manual">Manual: provider/model</string>
+    <string name="models_add_manual">Add manually</string>
+    <string name="models_cancel">Cancel</string>
+    <string name="models_none_available">No connected provider models found in OpenCode. Connect a provider on the server with /connect in OpenCode, or type one below.</string>
+    <string name="models_no_match">No matching models.</string>
+    <string name="models_no_account_rotation">Each provider is one account. Rotating several accounts of the same provider breaks its terms of use; GenCode only switches between different providers.</string>
+    <string name="models_help">Drag to change the priority order. When a provider\'s free quota runs out, GenCode switches to the next one and resends the last prompt. API keys stay in OpenCode on the server.</string>
+    <string name="models_empty">The list is empty. While it is empty, OpenCode uses its own model and no automatic switching happens.</string>
+    <string name="models_reset_hour">Quota reset time</string>
+    <string name="models_reset_hour_help">If the error gives no wait time, a full provider is tried again at this hour (server time).</string>
+    <string name="models_drag">Drag to reorder</string>
+    <string name="models_more">Options</string>
+    <string name="models_activate">Make active</string>
+    <string name="models_activate_anyway">Clear full mark and make active</string>
+    <string name="models_remove">Remove from list</string>
+    <string name="models_status_active">Active</string>
+    <string name="models_status_ready">Waiting</string>
+    <string name="models_status_exhausted">Full</string>
+    <string name="models_status_exhausted_until">Full · reopens %1$s</string>
+    <string name="models_same_provider_note">The %1$s quota applies to all of this provider\'s models.</string>
+    <string name="models_all_exhausted">Every provider in the list is out of quota.</string>
+    <string name="models_all_exhausted_until">Every provider in the list is out of quota. Earliest reopening: %1$s.</string>
+    <string name="models_time_today">today %1$s</string>
+    <string name="models_time_tomorrow">tomorrow %1$s</string>
+    <string name="models_not_connected">Not connected to a server.</string>
+    <string name="models_servers">Servers</string>
+    <string name="models_retry">Try again</string>
+    <string name="models_api_key">Enter API key</string>
+    <string name="models_key_title">OpenCode API key</string>
+    <string name="models_key_body">The key is saved in OpenCode on the server; it is not stored on this remote.</string>
+    <string name="models_key_provider">Provider (e.g. openrouter)</string>
+    <string name="models_key_field">API key</string>
+    <string name="models_key_save">Save</string>
+    <string name="models_key_saved">API key saved for %1$s.</string>
+    <string name="models_key_failed">Could not save the API key: %1$s</string>
+    <string name="models_key_show">Show</string>
+    <string name="models_key_hide">Hide</string>
+</resources>

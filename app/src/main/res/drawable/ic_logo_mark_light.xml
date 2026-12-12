@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GenCode logosunun yalnızca kendisi (ic_launcher_foreground'daki adaptif ikon boşlukları kırpılmış):
+  açılış ekranında logo + yazı tam ortalansın diye görünür sınırlar tam olarak "O" çerçevedir (44x54).
+-->
+<!-- Açık tema sürümü: aynı geometri, koyu çizgilerle (beyaz zeminde). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="98.18dp"
+    android:viewportWidth="44"
+    android:viewportHeight="54">
+    <group
+        android:translateX="-32"
+        android:translateY="-27">
+        <!-- Kalın köşeli "O" çerçeve (iç kısım boş, zemin görünür). -->
+        <path
+            android:fillColor="#111114"
+            android:fillType="evenOdd"
+            android:pathData="M32,27 H76 V81 H32 Z M42,37 H66 V71 H42 Z" />
+        <!-- Çerçevenin içinde köşeli "G". -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M60.5,40.5 H47.5 V51.5 H60.5 V46 H55"
+            android:strokeColor="#111114"
+            android:strokeLineCap="square"
+            android:strokeLineJoin="miter"
+            android:strokeWidth="3.4" />
+        <!-- G'nin altında üç kod satırı. -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M47.5,57.5 H60.5 M47.5,62.25 H55.5 M47.5,67 H58.5"
+            android:strokeColor="#8E8E93"
+            android:strokeLineCap="square"
+            android:strokeWidth="3" />
+    </group>
+</vector>

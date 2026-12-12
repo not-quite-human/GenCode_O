@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_terminal">Terminal</string>
+    <string name="term_title">Terminal</string>
+    <string name="term_new">New terminal</string>
+    <string name="term_status_open">Shell open on the server</string>
+    <string name="term_status_connecting">Connecting…</string>
+    <string name="term_status_exited">Shell exited</string>
+    <string name="term_status_error">Connection lost</string>
+    <string name="term_status_disconnected">Not connected</string>
+    <string name="term_exited_hint">The shell exited (exit).</string>
+    <string name="term_not_connected">Not connected to a server. Connect to use the terminal.</string>
+    <string name="term_close">Close terminal</string>
+    <string name="term_new_shell">New shell</string>
+</resources>

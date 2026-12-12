@@ -5,7 +5,7 @@
     <string name="files_internal_storage">Dahili depolama</string>
     <string name="files_back">Geri</string>
     <string name="files_search">Ara</string>
-    <string name="files_search_hint">Bu klasörde ara…</string>
+    <string name="files_search_hint">Bu klasörde ve alt klasörlerde ara…</string>
     <string name="files_sort">Sırala</string>
     <string name="files_sort_name">Ad</string>
     <string name="files_sort_date">Tarih</string>
@@ -33,9 +33,11 @@
     <string name="files_clip_copy">%1$d öğe kopyalandı</string>
     <string name="files_empty">Bu klasör boş.</string>
     <string name="files_no_match">Eşleşen öğe yok.</string>
+    <string name="files_searching">Tüm alt klasörlerde aranıyor…</string>
+    <string name="files_search_truncated">Çok fazla sonuç var; ilk 500 tanesi gösteriliyor. Aramayı daralt.</string>
     <string name="files_retry">Tekrar dene</string>
     <string name="files_go_up">Üst klasör</string>
-    <string name="files_not_connected">Tablete bağlı değilsin. Dosyaları görmek için sunucuya bağlan.</string>
+    <string name="files_not_connected">Sunucuya bağlı değilsin. Dosyaları görmek için sunucuya bağlan.</string>
     <string name="files_servers">Sunucular</string>
     <string name="files_trash_title">Çöp kutusu</string>
     <string name="files_trash_empty_state">Çöp kutusu boş.</string>
@@ -77,7 +79,7 @@
     <string name="files_transfer_saved_to">Download/GenCode</string>
     <string name="files_transfer_cancelled">İptal edildi</string>
     <string name="files_transfer_failed">Başarısız: %1$s</string>
-    <string name="files_transfer_conflict">Tablette aynı adlı dosya var</string>
+    <string name="files_transfer_conflict">Sunucuda aynı adlı dosya var</string>
     <string name="files_transfers_none">Henüz aktarım yok.</string>
     <string name="files_open_failed">Bu dosyayı açabilecek uygulama bulunamadı.</string>
     <string name="files_err_generic">İşlem başarısız: %1$s</string>
@@ -95,5 +97,5 @@
     <string name="files_transfers_done">Aktarımlar tamamlandı</string>
     <string name="files_transfers_done_errors">Aktarımlar bitti; %1$d tanesi tamamlanamadı</string>
     <string name="files_ask_prompt">Şu klasörde çalış: %1$s\n</string>
-    <string name="files_ask_unmapped">Bu klasör OpenCode\'a bağlı proje klasörünün dışında; tablet yolu eklendi, OpenCode göremeyebilir.</string>
+    <string name="files_ask_unmapped">Bu klasör OpenCode\'a bağlı proje klasörünün dışında; sunucu yolu eklendi, OpenCode göremeyebilir.</string>
 </resources>

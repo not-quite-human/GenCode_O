@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Birden fazla sunucu: tür, durum, düzenleme, hızlı geçiş -->
+    <string name="device_kind_title">Cihaz türü</string>
+    <string name="device_kind_android">Android sunucu</string>
+    <string name="device_kind_computer">Bilgisayar</string>
+    <string name="device_kind_computer_hint">Bilgisayarda GenCode uyumlu API çalışıyor olmalı (adres, port ve token aynı şekilde girilir).</string>
+
+    <string name="server_status_connected">Bağlı</string>
+    <string name="server_status_connecting">Bağlanıyor</string>
+    <string name="server_status_failed">Bağlantı yok</string>
+    <string name="server_status_online">Çevrimiçi</string>
+    <string name="server_status_app_off">Açık, GenCode kapalı</string>
+    <string name="server_status_offline">Ulaşılamıyor</string>
+    <string name="server_status_unknown">Denetleniyor…</string>
+
+    <string name="server_edit">Düzenle</string>
+    <string name="server_edit_title">Sunucuyu düzenle</string>
+    <string name="server_switch_title">Sunucu değiştir</string>
+    <string name="server_switch_manage">Sunucuları yönet</string>
+</resources>

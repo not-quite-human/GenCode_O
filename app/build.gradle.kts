@@ -9,19 +9,36 @@ plugins {
 
 android {
     namespace = "com.gencode.app"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.gencode.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
+        // CI'da her derleme bir öncekinden büyük olsun (aynı imzayla üzerine kurulurken sürüm düşürme hatası çıkmasın).
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // Herkese açık, sabit debug anahtarı (gizli değil): CI her seferinde yeni anahtar üretmesin,
+        // yeni debug APK eskisinin üzerine (veri silinmeden) kurulabilsin.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
@@ -86,6 +103,7 @@ dependencies {
     implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.websockets)
     implementation(libs.ktor.serialization.kotlinx.json)
 
     // Ktor client (KUMANDA modu)
@@ -101,6 +119,13 @@ dependencies {
     implementation(libs.markdown.renderer)
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.code)
+
+    // Sürükle-bırak (Modeller ekranı)
+    implementation(libs.reorderable)
+
+    // Cam efekti (Haze)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
 
     // QR
     implementation(libs.zxing.core)

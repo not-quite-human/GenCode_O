@@ -26,6 +26,17 @@ data class FileListResponse(
     val entries: List<FileEntry>,
 )
 
+/** `GET /api/files/search?path=&q=`: [path] altındaki TÜM alt klasörlerde adı [query] içeren öğeler. */
+@Serializable
+data class FileSearchResponse(
+    /** Aramanın başladığı klasör; tüm köklerde arandıysa boş metin. */
+    val path: String,
+    val query: String,
+    val entries: List<FileEntry>,
+    /** true: sonuç ya da taranan öğe sınırına ulaşıldı, liste eksik olabilir. */
+    val truncated: Boolean = false,
+)
+
 @Serializable
 data class MoveCopyRequest(val from: String, val to: String, val overwrite: Boolean = false)
 

@@ -131,6 +131,21 @@ object FileLogic {
     /** "/a/b/c.txt" → "/a/b". Üst yoksa boş metin. */
     fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLast('/', "")
 
+    /**
+     * Arama sonucunun bulunduğu klasör, aramanın başladığı [base] klasörüne göre: "./" (aynı klasör),
+     * "./a/b/" (alt klasör). [base] boşsa (tüm köklerde arandı) ya da yol onun altında değilse tam üst yol.
+     */
+    fun searchLocation(path: String, base: String): String {
+        val parent = parentOf(path)
+        val b = base.trimEnd('/')
+        if (b.isEmpty()) return parent
+        return when {
+            parent == b -> "./"
+            parent.startsWith("$b/") -> "./" + parent.removePrefix("$b/") + "/"
+            else -> parent
+        }
+    }
+
     fun nameOf(path: String): String = path.trimEnd('/').substringAfterLast('/')
 
     /** "arşiv.tar.gz" → ("arşiv.tar", ".gz"); ".bashrc" → (".bashrc", ""). */

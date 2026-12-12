@@ -52,6 +52,7 @@ class FileDeps(
  *   POST   /api/files/copy             {from, to, overwrite?}
  *   POST   /api/files/rename           {path, newName}
  *   POST   /api/files/mkdir            {path}
+ *   GET    /api/files/search?path=&q= path altındaki TÜM alt klasörlerde ada göre arar (path boşsa tüm kökler)
  *   DELETE /api/files?path=            çöpe taşır (.gencode_trash)
  *   DELETE /api/files/trash?path=      çöpteki TEK öğeyi kalıcı siler
  *   POST   /api/files/trash/empty      çöpü kalıcı boşaltır
@@ -66,6 +67,14 @@ fun Route.fileRoutes(deps: FileDeps) {
         get {
             call.guardedFiles(deps) {
                 val result = withContext(Dispatchers.IO) { service.list(call.request.queryParameters["path"]) }
+                call.respond(result)
+            }
+        }
+
+        get("/search") {
+            call.guardedFiles(deps) {
+                val q = call.request.queryParameters
+                val result = withContext(Dispatchers.IO) { service.search(q["path"], q["q"]) }
                 call.respond(result)
             }
         }

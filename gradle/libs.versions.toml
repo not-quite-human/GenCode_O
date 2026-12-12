@@ -9,6 +9,8 @@ androidGradlePlugin = "9.5.1"
 kotlin = "2.4.21"
 
 compileSdk = "37"
+# Compose 1.13 (BOM 2026.11.01) en az 37.1 ister (checkAarMetadata).
+compileSdkMinor = "1"
 targetSdk = "37"
 minSdk = "26"
 
@@ -27,6 +29,12 @@ ktor = "3.6.2"
 okhttp = "5.5.1"
 # mikepenz/multiplatform-markdown-renderer (Apache-2.0). README'deki yayımlanmış sürüm; Maven Central'da güncelini doğrula.
 markdownRenderer = "0.43.0"
+
+# Calvin-LL/Reorderable (Apache-2.0): Compose LazyColumn sürükle-bırak. Sürüm: GitHub v3.1.0 etiketi / README.
+reorderable = "3.1.0"
+
+# chrisbanes/haze (Apache-2.0): Compose cam/bulanıklık efektleri. Haze 2 modüler API (haze + haze-blur).
+haze = "2.2.0"
 
 zxingCore = "3.5.4"
 zxingAndroidEmbedded = "4.3.0"
@@ -59,6 +67,7 @@ ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
+ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
@@ -76,6 +85,13 @@ okhttp-sse = { module = "com.squareup.okhttp3:okhttp-sse", version.ref = "okhttp
 markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 markdown-renderer-code = { module = "com.mikepenz:multiplatform-markdown-renderer-code", version.ref = "markdownRenderer" }
+
+# Sürükle-bırak liste (Modeller ekranı)
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+
+# Cam efekti (Haze 2)
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 
 # QR
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }

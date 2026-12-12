@@ -1,5 +1,6 @@
 package com.gencode.app.server
 
+import com.gencode.app.ui.components.GenCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -78,7 +78,8 @@ fun ServerHomeScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) 
             TermuxSetupScreen(
                 report = ui.setup,
                 checking = ui.checkingSetup,
-                onRecheck = vm::refreshSetup,
+                checkedAt = ui.setupCheckedAt,
+                onRecheck = vm::recheck,
                 modifier = contentModifier,
             )
         }
@@ -107,7 +108,7 @@ private fun ControlPanel(vm: TermuxServerViewModel, ui: ServerUiState, modifier:
         ServerDashboard()
 
         Text(stringResource(R.string.dash_opencode_manual), style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.fillMaxWidth()) {
+        GenCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     stringResource(

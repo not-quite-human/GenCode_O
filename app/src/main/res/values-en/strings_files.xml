@@ -5,7 +5,7 @@
     <string name="files_internal_storage">Internal storage</string>
     <string name="files_back">Back</string>
     <string name="files_search">Search</string>
-    <string name="files_search_hint">Search this folder…</string>
+    <string name="files_search_hint">Search this folder and subfolders…</string>
     <string name="files_sort">Sort</string>
     <string name="files_sort_name">Name</string>
     <string name="files_sort_date">Date</string>
@@ -33,9 +33,11 @@
     <string name="files_clip_copy">%1$d items copied</string>
     <string name="files_empty">This folder is empty.</string>
     <string name="files_no_match">No matching items.</string>
+    <string name="files_searching">Searching all subfolders…</string>
+    <string name="files_search_truncated">Too many results; showing the first 500. Narrow your search.</string>
     <string name="files_retry">Retry</string>
     <string name="files_go_up">Parent folder</string>
-    <string name="files_not_connected">Not connected to the tablet. Connect to the server to see its files.</string>
+    <string name="files_not_connected">Not connected to the server. Connect to the server to see its files.</string>
     <string name="files_servers">Servers</string>
     <string name="files_trash_title">Trash</string>
     <string name="files_trash_empty_state">The trash is empty.</string>
@@ -77,7 +79,7 @@
     <string name="files_transfer_saved_to">Download/GenCode</string>
     <string name="files_transfer_cancelled">Cancelled</string>
     <string name="files_transfer_failed">Failed: %1$s</string>
-    <string name="files_transfer_conflict">A file with this name already exists on the tablet</string>
+    <string name="files_transfer_conflict">A file with this name already exists on the server</string>
     <string name="files_transfers_none">No transfers yet.</string>
     <string name="files_open_failed">No app found to open this file.</string>
     <string name="files_err_generic">Operation failed: %1$s</string>
@@ -95,5 +97,5 @@
     <string name="files_transfers_done">Transfers finished</string>
     <string name="files_transfers_done_errors">Transfers finished; %1$d did not complete</string>
     <string name="files_ask_prompt">Work in this folder: %1$s\n</string>
-    <string name="files_ask_unmapped">This folder is outside the project folder bound into OpenCode; the tablet path was added and OpenCode may not see it.</string>
+    <string name="files_ask_unmapped">This folder is outside the project folder bound into OpenCode; the server path was added and OpenCode may not see it.</string>
 </resources>

@@ -6,6 +6,7 @@ import com.gencode.app.core.api.ApiPaths
 import com.gencode.app.core.api.EmptyTrashResponse
 import com.gencode.app.core.api.FileListResponse
 import com.gencode.app.core.api.FileOpResponse
+import com.gencode.app.core.api.FileSearchResponse
 import com.gencode.app.core.api.GenCodeJson
 import com.gencode.app.core.api.MkdirRequest
 import com.gencode.app.core.api.MoveCopyRequest
@@ -45,6 +46,13 @@ class FilesApi(baseClient: OkHttpClient = OkHttpClient()) {
     suspend fun list(ep: ChatEndpoint, path: String): FileListResponse {
         val url = if (path.isEmpty()) ep.url(ApiPaths.FILES) else ep.url(ApiPaths.FILES, "path" to path)
         return execute(ep.request(url).get().build(), FileListResponse.serializer())
+    }
+
+    /** [path] altındaki tüm alt klasörlerde ada göre arar; [path] boşsa tüm izinli köklerde. */
+    suspend fun search(ep: ChatEndpoint, path: String, query: String): FileSearchResponse {
+        val url = if (path.isEmpty()) ep.url(ApiPaths.FILES_SEARCH, "q" to query)
+        else ep.url(ApiPaths.FILES_SEARCH, "path" to path, "q" to query)
+        return execute(ep.request(url).get().build(), FileSearchResponse.serializer())
     }
 
     suspend fun mkdir(ep: ChatEndpoint, path: String): FileOpResponse =

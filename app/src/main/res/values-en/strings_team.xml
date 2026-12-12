@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Team screen (relay between sessions). -->
+<resources>
+    <string name="team_open">Team</string>
+    <string name="team_title">Team</string>
+    <string name="team_back">Back to chat</string>
+    <string name="team_refresh">Refresh</string>
+    <string name="team_not_connected">Connect to a server to build a team.</string>
+    <string name="team_setup">Team setup</string>
+    <string name="team_setup_summary">%1$d members · %2$d rounds · stop word: %3$s</string>
+    <string name="team_expand">Expand</string>
+    <string name="team_collapse">Collapse</string>
+    <string name="team_help">Each member is a separate OpenCode session on the tablet. When a member finishes, its last reply goes to the next one; after the last member it goes back to the first.</string>
+    <string name="team_role">Role</string>
+    <string name="team_new_role">Member %1$d</string>
+    <string name="team_instructions">Role instructions (optional)</string>
+    <string name="team_model">Model: %1$s</string>
+    <string name="team_model_active">Active model (Models order)</string>
+    <string name="team_model_none">Could not get the model list from OpenCode</string>
+    <string name="team_move_up">Move up</string>
+    <string name="team_move_down">Move down</string>
+    <string name="team_remove_member">Remove member</string>
+    <string name="team_add_member">Add member</string>
+    <string name="team_rounds">Loop limit</string>
+    <string name="team_rounds_help">One reply from every member is one round.</string>
+    <string name="team_stop_word">Stop word</string>
+    <string name="team_stop_word_help">The team stops when a reply contains this word.</string>
+    <string name="team_prompt">First prompt</string>
+    <string name="team_prompt_hint">The job for the team (goes to the first member)</string>
+    <string name="team_start">Start</string>
+    <string name="team_stop">Stop</string>
+    <string name="team_save">Save</string>
+    <string name="team_reset">Undo</string>
+    <string name="team_progress">Round %1$d/%2$d · %3$d replies</string>
+    <string name="team_waiting_for">%1$s is replying…</string>
+    <string name="team_idle_hint">Build the team, write the first prompt and start.</string>
+    <string name="team_state_idle">Ready</string>
+    <string name="team_state_running">Running</string>
+    <string name="team_state_finished">Finished</string>
+    <string name="team_state_stopped">Stopped</string>
+    <string name="team_state_failed">Error</string>
+    <string name="team_messages">Relayed messages</string>
+    <string name="team_messages_empty">No messages yet.</string>
+    <string name="team_message_final">%1$s · final reply</string>
+    <string name="team_message_truncated">Message shortened; the full text is in that session\'s history.</string>
+    <string name="team_problem_too_few">The team needs at least %1$d members.</string>
+    <string name="team_problem_too_many">The team can have at most %1$d members.</string>
+    <string name="team_problem_empty_role">Every member needs a role.</string>
+    <string name="team_problem_rounds">The loop limit must be between 1 and %1$d.</string>
+    <string name="team_problem_stop_word">The stop word cannot be empty.</string>
+</resources>

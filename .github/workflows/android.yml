@@ -1,0 +1,176 @@
+# GenCode CI: birim testleri + debug APK (her push / PR'da),
+# imzalı release APK (yalnızca keystore secret'ları tanımlıysa) ve
+# "v*" etiketlerinde APK'ların GitHub Release'e eklenmesi.
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # AGP 9.x en az JDK 17 ister; Gradle 9.7 için 21 LTS kullanıyoruz.
+  JAVA_VERSION: "21"
+
+jobs:
+  build:
+    name: Test ve APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: JDK kur
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # ubuntu-latest Android SDK'yı hazır getirir (ANDROID_HOME). API 37 paketinin adı
+      # "platforms;android-37.1" gibi alt sürümlü olduğundan en yeni 37.x listeden bulunur.
+      # Bulunamazsa AGP eksik platformu derleme sırasında kendisi indirir (lisanslar kabul edildi).
+      - name: Android SDK platform 37'yi yükle
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          PKG=$("$SDKMANAGER" --list 2>/dev/null | awk '{print $1}' | grep -E "^platforms;android-37(\.[0-9]+)?$" | sort -uV | tail -n1 || true)
+          if [ -n "$PKG" ]; then
+            echo "Kuruluyor: $PKG"
+            "$SDKMANAGER" --install "$PKG"
+          else
+            echo "::warning::sdkmanager listesinde API 37 platformu bulunamadı; AGP'nin otomatik indirmesine bırakılıyor."
+            "$SDKMANAGER" --list 2>/dev/null | grep -E "^ *platforms;" | tail -n 5 || true
+          fi
+
+      - name: Gradle kur (önbellek + wrapper doğrulama)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Birim testleri
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Test raporlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-raporlari
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Test özeti
+        if: always()
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: app/build/test-results/testDebugUnitTest/*.xml
+          annotate_only: true
+          detailed_summary: true
+
+      - name: Debug APK derle
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Debug APK yükle
+        uses: actions/upload-artifact@v5
+        with:
+          name: gencode-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # İmzalı release APK: yalnızca şu repo secret'ları tanımlıysa çalışır:
+      #   ANDROID_KEYSTORE_BASE64  (keystore dosyasının base64 hali)
+      #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+      - name: Release APK (imzalı)
+        id: release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Keystore secret'ı yok; imzalı release APK atlanıyor."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          ./gradlew :app:assembleRelease --stacktrace \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          rm -f "$RUNNER_TEMP/release.jks"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Release APK yükle
+        if: steps.release.outputs.built == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: gencode-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub Release'e ekle
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: gencode-*-apk
+          path: apk
+          merge-multiple: true
+
+      - name: Release oluştur ve APK'ları ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          gh release upload "$TAG" apk/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+
+  # main'e her push'ta debug APK'yı sabit "debug-latest" ön sürümüne koyar
+  # (eski sürüm ve etiketi silinip son commit'e yeniden oluşturulur).
+  debug-release:
+    name: Debug APK'yı Release'e koy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: debug-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: gencode-debug-apk
+          path: apk
+
+      - name: debug-latest ön sürümünü güncelle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: debug-latest
+        run: |
+          set -e
+          APK=$(ls apk/*.apk | head -n 1)
+          cp "$APK" gencode-debug.apk
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" gencode-debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Debug APK (son main: $SHORT)" \
+            --notes "main dalının son commit'inden ($SHORT, CI #$GITHUB_RUN_NUMBER) otomatik derlenen debug APK. İndir: gencode-debug.apk"

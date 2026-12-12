@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 /** Tüm hata yanıtlarının gövdesi. [message] kullanıcıya gösterilebilir Türkçe metindir. */
 @Serializable
 data class ApiError(
-    /** Makine okunur kod: bad_request, not_found, conflict, opencode_unavailable, opencode_auth_failed, opencode_error. */
+    /** Makine okunur kod: bad_request, not_found, conflict, opencode_unavailable, opencode_auth_failed, opencode_error, providers_exhausted. */
     val code: String,
     val message: String,
     /** 503'te kaç saniye sonra yeniden denenmesi gerektiği (Retry-After başlığıyla aynı). */
@@ -44,6 +44,8 @@ data class SessionInfo(
     val updatedAt: Long = 0,
     /** Oturumun şimdiye kadarki maliyeti (USD). */
     val cost: Double? = null,
+    /** Oturumun şimdiye kadarki token harcaması. */
+    val tokens: TokenUsage? = null,
 )
 
 @Serializable

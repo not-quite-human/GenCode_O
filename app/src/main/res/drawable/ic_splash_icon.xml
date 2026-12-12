@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sistem açılış ekranının ikonu bilerek boş (şeffaf): bazı üreticiler (MIUI/HyperOS) sistem splash ikonunu
+  kapanırken kaydırıp ana ekranın üstünde yarım saniye bırakıyordu. Logo + "GenCode" yazısı artık
+  uygulamanın kendi açılış ekranında (ui/SplashScreen.kt) tam ortada çiziliyor.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <size android:width="108dp" android:height="108dp" />
+</shape>

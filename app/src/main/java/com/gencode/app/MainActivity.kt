@@ -1,6 +1,8 @@
 package com.gencode.app
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,11 +19,23 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        // Kayıtlı mod DataStore'dan okunana kadar splash açık kalır; böylece
-        // "Bu cihaz ne olacak?" ekranı yanlışlıkla bir an görünmez.
-        splashScreen.setKeepOnScreenCondition { viewModel.startDestination.value == null }
+        // Sistem açılış ekranı yalnızca siyah zemindir (ikonu boş). Logo + "GenCode" yazısı Compose'taki
+        // GenCodeSplash'te tam ortada çizilir; o da kayıtlı mod okunana kadar açık kalır. Sistem ekranı
+        // kendi kapanış animasyonu olmadan hemen kaldırılır: bazı cihazlarda (MIUI/HyperOS) bu animasyon
+        // logoyu kaydırıp ana ekranın üstünde bırakıyordu.
+        splashScreen.setOnExitAnimationListener { it.remove() }
 
-        enableEdgeToEdge()
-        setContent { GenCodeApp(viewModel) }
+        // Sistem çubukları şeffaf; simge rengi uygulamanın temasına göre (sistemin temasına göre değil).
+        applySystemBars(dark = true)
+        setContent { GenCodeApp(viewModel, onDarkThemeChange = ::applySystemBars) }
+    }
+
+    private fun applySystemBars(dark: Boolean) {
+        val style = if (dark) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }

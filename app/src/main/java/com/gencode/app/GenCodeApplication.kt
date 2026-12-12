@@ -2,6 +2,7 @@ package com.gencode.app
 
 import android.app.Application
 import com.gencode.app.client.chat.data.ChatEndpoint
+import com.gencode.app.client.connection.AndroidPhoneNetwork
 import com.gencode.app.client.connection.ConnectionManager
 import com.gencode.app.client.connection.ConnectionState
 import com.gencode.app.client.connection.OkHttpServerProbe
@@ -41,8 +42,11 @@ class GenCodeApplication : Application() {
 
     /** KUMANDA modu: tablet bağlantısı (hosts'u sırayla dener). */
     val connectionManager: ConnectionManager by lazy {
-        ConnectionManager(pairedServerRepository, OkHttpServerProbe())
+        ConnectionManager(pairedServerRepository, OkHttpServerProbe(), phoneNetwork)
     }
+
+    /** KUMANDA modu: telefonun ağ durumu (bağlantı hatası teşhisi ve ağ değişince hemen yeniden deneme). */
+    val phoneNetwork: AndroidPhoneNetwork by lazy { AndroidPhoneNetwork(this) }
 
     /**
      * KUMANDA modu: indirme/yükleme yöneticisi. Uygulama ömürlüdür; Dosyalar ekranından çıkmak ya da sekme değiştirmek

@@ -249,7 +249,7 @@ internal fun TransferBar(tasks: List<TransferTask>, onClick: () -> Unit) {
     val active = tasks.filter { it.isActive }
     if (active.isEmpty()) return
     val current = active.firstOrNull { it.status == TransferStatus.RUNNING } ?: active.first()
-    Surface(onClick = onClick, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (current.kind == TransferKind.DOWNLOAD) FileIcons.Download else FileIcons.Upload, null, Modifier.size(18.dp))

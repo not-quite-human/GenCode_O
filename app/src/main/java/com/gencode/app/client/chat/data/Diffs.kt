@@ -140,7 +140,7 @@ object Diffs {
     }
 }
 
-enum class ToolKind { READ, WRITE, EDIT, SHELL, SEARCH, OTHER }
+enum class ToolKind { READ, WRITE, EDIT, SHELL, SEARCH, QUESTION, OTHER }
 
 /** Bir araç çağrısının kart başlığı/özeti ve (varsa) diff'i. */
 data class ToolView(
@@ -151,6 +151,8 @@ data class ToolView(
     val summary: String?,
     val command: String?,
     val diff: List<DiffLine>?,
+    /** Ham JSON yerine gösterilecek okunur ayrıntı (ör. `question` aracının soruları ve seçenekleri). */
+    val details: String? = null,
 )
 
 object ToolPresentation {
@@ -163,8 +165,10 @@ object ToolPresentation {
             "edit", "multiedit", "patch", "apply_patch", "str_replace" -> ToolKind.EDIT
             "bash", "shell", "run", "command", "exec" -> ToolKind.SHELL
             "grep", "glob", "list", "ls", "find", "search" -> ToolKind.SEARCH
+            "question" -> ToolKind.QUESTION
             else -> ToolKind.OTHER
         }
+        if (kind == ToolKind.QUESTION) return question(name ?: "question", input)
         val path = input.string("filePath", "file_path", "path", "filename", "file")
         val command = input.string("command", "cmd")
         val pattern = input.string("pattern", "query")
@@ -180,6 +184,28 @@ object ToolPresentation {
             else -> path
         }
         return ToolView(kind, name ?: "araç", summary, if (kind == ToolKind.SHELL) command else null, diff)
+    }
+
+    /**
+     * OpenCode `question` aracı: `{questions: [{question, header, options: [{label, description}], multiple}]}`.
+     * Soru kartı ayrıca gösterildiği için burada yalnızca okunur bir özet verilir, ham JSON değil.
+     */
+    private fun question(name: String, input: JsonObject): ToolView {
+        val questions = (input["questions"] as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+        val summary = questions.firstOrNull()?.let { it.string("header") ?: it.string("question") }
+            ?.let { if (questions.size > 1) "$it (+${questions.size - 1})" else it }
+        val details = questions.mapIndexed { i, q ->
+            buildString {
+                append(i + 1).append(". ")
+                q.string("header")?.takeIf { it.isNotBlank() }?.let { append("[").append(it).append("] ") }
+                append(q.string("question").orEmpty())
+                (q["options"] as? JsonArray)?.filterIsInstance<JsonObject>()?.forEach { o ->
+                    append("\n   • ").append(o.string("label").orEmpty())
+                    o.string("description")?.takeIf { it.isNotBlank() }?.let { append(" — ").append(it) }
+                }
+            }
+        }.joinToString("\n\n").ifBlank { null }
+        return ToolView(ToolKind.QUESTION, name, summary, null, null, details)
     }
 
     private fun editDiff(input: JsonObject, output: String?): List<DiffLine>? {

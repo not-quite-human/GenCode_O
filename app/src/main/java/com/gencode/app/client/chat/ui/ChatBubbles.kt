@@ -1,8 +1,6 @@
 package com.gencode.app.client.chat.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,15 +29,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.gencode.app.R
 import com.gencode.app.client.chat.data.AssistantTextItem
 import com.gencode.app.client.chat.data.ErrorItem
+import com.gencode.app.client.chat.data.NoticeItem
+import com.gencode.app.client.chat.data.NoticeKind
 import com.gencode.app.client.chat.data.ReasoningItem
 import com.gencode.app.client.chat.data.SendState
 import com.gencode.app.client.chat.data.UserItem
+import com.gencode.app.ui.components.MotionVisibility
+import com.gencode.app.ui.theme.AssistantBubbleShape
+import com.gencode.app.ui.theme.UserBubbleShape
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
@@ -48,9 +52,7 @@ import com.mikepenz.markdown.model.rememberMarkdownState
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 
-// Baloncuk şekilleri Jetchat'ten (android/compose-samples, Apache-2.0) uyarlanmıştır.
-private val UserBubbleShape = RoundedCornerShape(20.dp, 4.dp, 20.dp, 20.dp)
-private val AssistantBubbleShape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)
+// Baloncuk şekilleri ui/theme/Shape.kt'de (hiçbir köşe sivri değil).
 
 @Composable
 fun UserBubble(item: UserItem, modifier: Modifier = Modifier) {
@@ -106,7 +108,7 @@ fun AssistantBubble(item: AssistantTextItem, modifier: Modifier = Modifier) {
  */
 @Composable
 fun MarkdownText(text: String, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = com.gencode.app.ui.theme.LocalDarkTheme.current
     val highlights = remember(dark) { Highlights.Builder().theme(SyntaxThemes.atom(darkMode = dark)) }
     val state = rememberMarkdownState(content = text, retainState = true)
     Markdown(
@@ -129,7 +131,10 @@ fun ReasoningBlock(item: ReasoningItem, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         Row(
-            Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
+            Modifier
+                .clip(com.gencode.app.ui.theme.PillShape)
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -144,7 +149,7 @@ fun ReasoningBlock(item: ReasoningItem, modifier: Modifier = Modifier) {
                 Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        AnimatedVisibility(expanded) {
+        MotionVisibility(expanded) {
             SelectionContainer {
                 Text(
                     item.text,
@@ -162,7 +167,7 @@ fun ErrorRow(item: ErrorItem, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,5 +177,23 @@ fun ErrorRow(item: ErrorItem, modifier: Modifier = Modifier) {
                 SelectionContainer { Text(item.message, style = MaterialTheme.typography.bodySmall) }
             }
         }
+    }
+}
+
+/** Sohbet akışında ince bilgi satırı: sağlayıcı geçişi ("Gemini kotası doldu, OpenRouter'a geçildi") vb. */
+@Composable
+fun NoticeRow(item: NoticeItem, modifier: Modifier = Modifier) {
+    val color = if (item.kind == NoticeKind.PROVIDERS_EXHAUSTED) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Filled.Info, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(item.text, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }

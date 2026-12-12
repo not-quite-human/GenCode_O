@@ -65,8 +65,15 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
                 sid ?: return emptyList()
                 val err = d.obj("error")
                 listOf(
-                    state(sid, SessionRunState.FAILED, message = err?.str("message")),
-                    GenCodeEvent.Error(sid, null, err?.str("type") ?: "unknown", err?.str("message") ?: "Bilinmeyen hata"),
+                    GenCodeEvent.SessionState(
+                        sessionId = sid,
+                        state = SessionRunState.FAILED,
+                        message = err?.str("message"),
+                        errorKind = err?.str("type"),
+                        errorStatus = err?.int("status"),
+                        retryAfterMs = err?.long("retryAfterMs"),
+                    ),
+                    errorEvent(sid, null, err),
                 )
             }
             "session.retry.scheduled" -> {
@@ -78,18 +85,20 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
                         message = d.obj("error")?.str("message"),
                         attempt = d.int("attempt"),
                         retryAtMillis = d.long("at"),
+                        errorKind = d.obj("error")?.str("type"),
+                        errorStatus = d.obj("error")?.int("status"),
+                        retryAfterMs = d.obj("error")?.long("retryAfterMs"),
+                        messageId = d.str("assistantMessageID"),
                     ),
                 )
             }
+            "session.usage.updated" -> {
+                sid ?: return emptyList()
+                one(GenCodeEvent.UsageUpdated(sid, d.double("cost"), d.obj("tokens")?.let(OpenCodeMapper::tokens)))
+            }
             "session.step.failed" -> {
                 sid ?: return emptyList()
-                val err = d.obj("error")
-                one(
-                    GenCodeEvent.Error(
-                        sid, d.str("assistantMessageID"),
-                        err?.str("type") ?: "unknown", err?.str("message") ?: "Bilinmeyen hata",
-                    ),
-                )
+                one(errorEvent(sid, d.str("assistantMessageID"), d.obj("error")))
             }
 
             "session.text.delta" -> part(d) { s, m, o -> GenCodeEvent.TextDelta(s, m, o, d.str("delta") ?: "") }
@@ -111,11 +120,11 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
                 GenCodeEvent.ToolProgress(s, m, t, toolNames[t], d.obj("metadata") ?: JsonObject(emptyMap()))
             }
             "session.tool.success" -> tool(d) { s, m, t ->
-                val (text, truncated) = renderContent(d["content"] as? JsonArray)
+                val (text, truncated) = renderToolContent(d["content"] as? JsonArray)
                 GenCodeEvent.ToolFinished(s, m, t, toolNames[t], success = true, output = text, outputTruncated = truncated)
             }
             "session.tool.failed" -> tool(d) { s, m, t ->
-                val (text, truncated) = renderContent(d["content"] as? JsonArray)
+                val (text, truncated) = renderToolContent(d["content"] as? JsonArray)
                 GenCodeEvent.ToolFinished(
                     s, m, t, toolNames[t], success = false,
                     output = text, outputTruncated = truncated,
@@ -145,11 +154,33 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
                 val decision = parseDecision(d.str("reply")) ?: return emptyList()
                 one(GenCodeEvent.PermissionReplied(pid, sid, decision))
             }
+
+            "form.created" -> d.obj("form")?.let(OpenCodeForms::asked)?.let(::one) ?: emptyList()
+            "form.replied" -> {
+                val fid = d.str("id") ?: return emptyList()
+                sid ?: return emptyList()
+                one(GenCodeEvent.FormReplied(fid, sid, d.obj("answer")))
+            }
+            "form.cancelled" -> {
+                val fid = d.str("id") ?: return emptyList()
+                sid ?: return emptyList()
+                one(GenCodeEvent.FormCancelled(fid, sid))
+            }
             else -> emptyList()
         }
     }
 
     private fun one(e: GenCodeEvent): List<GenCodeEvent> = listOf(e)
+
+    /** `Session.StructuredError` ({type, message, status?, retryAfterMs?, response?}) → [GenCodeEvent.Error]. */
+    private fun errorEvent(sid: String, messageId: String?, err: JsonObject?) = GenCodeEvent.Error(
+        sessionId = sid,
+        messageId = messageId,
+        kind = err?.str("type") ?: "unknown",
+        message = err?.str("message") ?: "Bilinmeyen hata",
+        status = err?.int("status"),
+        retryAfterMs = err?.long("retryAfterMs"),
+    )
 
     private fun state(sid: String, s: SessionRunState, message: String? = null) =
         GenCodeEvent.SessionState(sessionId = sid, state = s, message = message)
@@ -168,21 +199,6 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
         return listOf(build(sid, mid, tid))
     }
 
-    /** `Tool.Content[]` (metin ya da dosya) → tek metin; çok uzunsa kısaltılır. */
-    private fun renderContent(content: JsonArray?): Pair<String?, Boolean> {
-        if (content == null || content.isEmpty()) return null to false
-        val text = content.mapNotNull { item ->
-            val o = item as? JsonObject ?: return@mapNotNull null
-            when (o.str("type")) {
-                "text" -> o.str("text")
-                "file" -> "[dosya: ${o.str("name") ?: o.str("uri") ?: "?"} (${o.str("mime") ?: "?"})]"
-                else -> null
-            }
-        }.joinToString("\n")
-        val max = GenCodeEvent.ToolFinished.MAX_OUTPUT_CHARS
-        return if (text.length > max) text.take(max) to true else text to false
-    }
-
     companion object {
         fun parseDecision(raw: String?): PermissionDecision? = when (raw) {
             "once" -> PermissionDecision.ONCE
@@ -190,6 +206,37 @@ class OpenCodeEventTranslator(private val maxTrackedTools: Int = 2_048) {
             "reject" -> PermissionDecision.REJECT
             else -> null
         }
+    }
+}
+
+/** `Tool.Content[]` (metin ya da dosya) → tek metin; çok uzunsa kısaltılır. Geçmiş çevirisi de kullanır. */
+internal fun renderToolContent(content: JsonArray?): Pair<String?, Boolean> {
+    if (content == null || content.isEmpty()) return null to false
+    val text = content.mapNotNull { item ->
+        val o = item as? JsonObject ?: return@mapNotNull null
+        when (o.str("type")) {
+            "text" -> o.str("text")
+            "file" -> "[dosya: ${o.str("name") ?: o.str("uri") ?: "?"} (${o.str("mime") ?: "?"})]"
+            else -> null
+        }
+    }.joinToString("\n")
+    val max = GenCodeEvent.ToolFinished.MAX_OUTPUT_CHARS
+    return if (text.length > max) text.take(max) to true else text to false
+}
+
+/** OpenCode `Form.Info` / `Form.Detail` → [GenCodeEvent.FormAsked]. Hem olay hem bekleyen-form listesi kullanır. */
+internal object OpenCodeForms {
+    fun asked(o: JsonObject): GenCodeEvent.FormAsked? {
+        val id = o.str("id") ?: return null
+        val sid = o.str("sessionID") ?: return null
+        val fields = (o["fields"] as? JsonArray)?.mapNotNull { f ->
+            try {
+                GenCodeJson.instance.decodeFromJsonElement(com.gencode.app.core.api.FormField.serializer(), f)
+            } catch (_: IllegalArgumentException) {
+                null // tanınmayan alan türü: o alanı atla
+            }
+        } ?: emptyList()
+        return GenCodeEvent.FormAsked(id, sid, o.str("title") ?: "", fields, o.obj("metadata"))
     }
 }
 

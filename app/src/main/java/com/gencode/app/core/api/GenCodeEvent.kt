@@ -68,6 +68,14 @@ sealed interface GenCodeEvent {
         val attempt: Int? = null,
         /** RETRYING: bir sonraki denemenin zamanı (epoch ms). */
         val retryAtMillis: Long? = null,
+        /** RETRYING/FAILED: OpenCode'un hata türü (ör. `provider.rate-limit`, `provider.quota`). */
+        val errorKind: String? = null,
+        /** RETRYING/FAILED: sağlayıcının HTTP durumu (ör. 429). */
+        val errorStatus: Int? = null,
+        /** RETRYING/FAILED: sağlayıcının bildirdiği bekleme süresi (Retry-After, ms). */
+        val retryAfterMs: Long? = null,
+        /** RETRYING: yeniden denenen asistan mesajının kimliği. */
+        val messageId: String? = null,
     ) : GenCodeEvent
 
     /** Asistan metninin yeni parçası. Aynı [messageId] + [partIndex] parçaları sırayla birleştirilir. */
@@ -177,6 +185,42 @@ sealed interface GenCodeEvent {
         val decision: PermissionDecision,
     ) : GenCodeEvent
 
+    /** Yapay zekâ kullanıcıya bir soru soruyor (OpenCode "form"). Yanıt: POST /api/forms/{formId}. */
+    @Serializable
+    @SerialName("form.asked")
+    data class FormAsked(
+        val formId: String,
+        override val sessionId: String,
+        val title: String,
+        val fields: List<FormField> = emptyList(),
+        /** OpenCode `Form.Metadata`; yapay zekânın `question` aracı `{kind: "question", tool: {...}}` koyar. */
+        val metadata: JsonObject? = null,
+    ) : GenCodeEvent
+
+    @Serializable
+    @SerialName("form.replied")
+    data class FormReplied(
+        val formId: String,
+        override val sessionId: String,
+        val answer: JsonObject? = null,
+    ) : GenCodeEvent
+
+    @Serializable
+    @SerialName("form.cancelled")
+    data class FormCancelled(
+        val formId: String,
+        override val sessionId: String,
+    ) : GenCodeEvent
+
+    /** Oturumun maliyeti / token harcaması güncellendi. */
+    @Serializable
+    @SerialName("session.usage")
+    data class UsageUpdated(
+        override val sessionId: String,
+        val cost: Double? = null,
+        val tokens: TokenUsage? = null,
+    ) : GenCodeEvent
+
     /** Oturumda bir hata oluştu. [kind] OpenCode'un hata türü, [message] okunur metin. */
     @Serializable
     @SerialName("error")
@@ -185,5 +229,50 @@ sealed interface GenCodeEvent {
         val messageId: String? = null,
         val kind: String,
         val message: String,
+        /** Sağlayıcı hatasıysa HTTP durumu (ör. 429). */
+        val status: Int? = null,
+        /** Sağlayıcının bildirdiği bekleme süresi (ms). */
+        val retryAfterMs: Long? = null,
+    ) : GenCodeEvent
+
+    /**
+     * Sağlayıcı geçişi: [from]'un kotası / hız sınırı doldu, GenCode [to]'ya geçti. [resent] true ise son yönerge
+     * yeni modelle otomatik olarak yeniden gönderildi. [message] Sohbet'te ince bilgi satırı olarak gösterilir
+     * (ör. "Gemini kotası doldu, OpenRouter'a geçildi").
+     */
+    @Serializable
+    @SerialName("provider_switched")
+    data class ProviderSwitched(
+        override val sessionId: String? = null,
+        val from: ModelEntry,
+        val to: ModelEntry,
+        /** Geçişin nedeni: `quota` ya da `rate_limit`. */
+        val reason: String,
+        val message: String,
+        /** [from] sağlayıcısının yeniden açılacağı zaman (epoch ms). */
+        val reopensAtMillis: Long? = null,
+        val resent: Boolean = false,
+    ) : GenCodeEvent
+
+    /** Listedeki tüm sağlayıcılar dolu; [earliestReopenAtMillis] en erken açılacak olanın zamanı. */
+    @Serializable
+    @SerialName("providers_exhausted")
+    data class ProvidersExhausted(
+        override val sessionId: String? = null,
+        val message: String,
+        val earliestReopenAtMillis: Long? = null,
+        val earliestProvider: String? = null,
+    ) : GenCodeEvent
+
+    /**
+     * Ekip (oturumlar arası aktarım) durumu değişti: bir mesaj iletildi, ekip başladı ya da durdu.
+     * Kumanda Ekip ekranındaysa `GET /api/team` ile tam durumu okur. [message] yeni iletilen mesajdır (varsa).
+     */
+    @Serializable
+    @SerialName("team.updated")
+    data class TeamUpdated(
+        val state: TeamRunState,
+        val revision: Long,
+        val message: TeamMessage? = null,
     ) : GenCodeEvent
 }

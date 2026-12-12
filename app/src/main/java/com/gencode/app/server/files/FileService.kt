@@ -3,10 +3,12 @@ package com.gencode.app.server.files
 import com.gencode.app.core.api.EmptyTrashResponse
 import com.gencode.app.core.api.FileEntry
 import com.gencode.app.core.api.FileListResponse
+import com.gencode.app.core.api.FileSearchResponse
 import com.gencode.app.core.api.TrashResponse
 import java.io.File
 import java.io.IOException
 import java.nio.file.AccessDeniedException
+import java.nio.file.FileVisitOption
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
@@ -52,6 +54,75 @@ class FileService(
             .sortedWith(compareBy<FileEntry>({ it.type != "dir" }, { it.name.lowercase(Locale.ROOT) }))
         val parent = if (guard.isRoot(dir)) null else dir.parentFile?.path
         return FileListResponse(path = dir.path, parent = parent, entries = entries)
+    }
+
+    // ---- Arama --------------------------------------------------------------------------------
+
+    /**
+     * [rawPath] altındaki tüm alt klasörlerde (yinelemeli) adı [rawQuery] içeren dosya ve klasörleri bulur;
+     * büyük/küçük harf duyarsızdır. [rawPath] boşsa tüm izinli köklerde arar.
+     *
+     * Sembolik bağlantılar izlenmez (döngü ve kök dışına çıkma olmaz), çöp klasörü ve yarım yüklemeler atlanır,
+     * okunamayan klasörler sessizce geçilir. [maxResults] sonuç ya da [maxVisited] taranan öğeye ulaşınca durur.
+     */
+    fun search(
+        rawPath: String?,
+        rawQuery: String?,
+        maxResults: Int = MAX_SEARCH_RESULTS,
+        maxVisited: Int = MAX_SEARCH_VISITED,
+    ): FileSearchResponse {
+        val query = rawQuery?.trim().orEmpty()
+        if (query.isEmpty()) throw FileApiException.badRequest("Arama metni (q) boş olamaz.")
+        if (query.length > 255) throw FileApiException.badRequest("Arama metni çok uzun.")
+        val starts: List<File> = if (rawPath.isNullOrBlank()) {
+            guard.canonicalRoots()
+        } else {
+            val dir = guard.resolve(rawPath)
+            if (!dir.exists()) throw FileApiException.notFound("Klasör bulunamadı: ${dir.path}")
+            if (!dir.isDirectory) throw FileApiException.badRequest("Bu bir klasör değil: ${dir.path}")
+            listOf(dir)
+        }
+        val found = ArrayList<FileEntry>()
+        var visited = 0
+        var truncated = false
+        for (start in starts) {
+            if (truncated) break
+            val startPath = start.toPath()
+            Files.walkFileTree(startPath, emptySet<FileVisitOption>(), Int.MAX_VALUE, object : SimpleFileVisitor<Path>() {
+                private fun check(path: Path): FileVisitResult {
+                    if (++visited > maxVisited || found.size >= maxResults) {
+                        truncated = true
+                        return FileVisitResult.TERMINATE
+                    }
+                    val name = path.fileName?.toString().orEmpty()
+                    if (name.contains(query, ignoreCase = true)) found += path.toFile().toEntry()
+                    return FileVisitResult.CONTINUE
+                }
+
+                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                    if (dir == startPath) return FileVisitResult.CONTINUE
+                    val f = dir.toFile()
+                    if (isTrashDir(f) || f.name == guard.trashDirName) return FileVisitResult.SKIP_SUBTREE
+                    return check(dir)
+                }
+
+                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                    if (file.fileName?.toString()?.endsWith(PART_SUFFIX) == true) return FileVisitResult.CONTINUE
+                    return check(file)
+                }
+
+                // İzin verilmeyen klasör/dosya: atla, aramayı bozma.
+                override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult = FileVisitResult.CONTINUE
+                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult = FileVisitResult.CONTINUE
+            })
+        }
+        val sorted = found.distinctBy { it.path }.sortedWith(compareBy<FileEntry>({ it.type != "dir" }, { it.name.lowercase(Locale.ROOT) }, { it.path }))
+        return FileSearchResponse(
+            path = if (rawPath.isNullOrBlank()) "" else starts.single().path,
+            query = query,
+            entries = sorted,
+            truncated = truncated,
+        )
     }
 
     private fun File.toEntry() = FileEntry(
@@ -306,5 +377,13 @@ class FileService(
     } catch (e: IOException) {
         if (e.message?.contains("No space left", ignoreCase = true) == true) throw FileApiException.noSpace()
         throw FileApiException.io("Dosya işlemi başarısız oldu: ${e.message ?: e.javaClass.simpleName}")
+    }
+
+    companion object {
+        /** Bir aramada döndürülecek en fazla sonuç. */
+        const val MAX_SEARCH_RESULTS = 500
+        /** Bir aramada taranacak en fazla öğe (çok büyük depolamada telefonu yormamak için). */
+        const val MAX_SEARCH_VISITED = 200_000
+        private const val PART_SUFFIX = ".gencode-part"
     }
 }

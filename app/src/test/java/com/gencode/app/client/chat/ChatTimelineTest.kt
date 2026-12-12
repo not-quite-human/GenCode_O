@@ -6,7 +6,10 @@ import com.gencode.app.client.chat.data.PermissionItem
 import com.gencode.app.client.chat.data.PermissionStatus
 import com.gencode.app.client.chat.data.ToolItem
 import com.gencode.app.client.chat.data.ToolStatus
+import com.gencode.app.client.chat.data.SendState
+import com.gencode.app.client.chat.data.UserItem
 import com.gencode.app.core.api.GenCodeEvent
+import com.gencode.app.core.api.HistoryEntry
 import com.gencode.app.core.api.PermissionDecision
 import com.gencode.app.core.api.SessionRunState
 import kotlinx.serialization.json.JsonObject
@@ -115,5 +118,63 @@ class ChatTimelineTest {
         val out = ChatTimeline.reduce(emptyList(), events)
         assertEquals(ChatTimeline.MAX_ITEMS, out.size)
         assertEquals("t${ChatTimeline.MAX_ITEMS + 49}", (out.last() as AssistantTextItem).text)
+    }
+
+    @Test fun providerSwitchBecomesThinNoticeOnce() {
+        val from = com.gencode.app.core.api.ModelEntry("google", "gemini-2.5-flash")
+        val to = com.gencode.app.core.api.ModelEntry("openrouter", "x:free")
+        val e = GenCodeEvent.ProviderSwitched(s, from, to, "quota", "Gemini kotası doldu, OpenRouter'a geçildi", 5L, resent = true)
+        val out = ChatTimeline.reduce(emptyList(), listOf(e, e))
+        val notice = out.single() as com.gencode.app.client.chat.data.NoticeItem
+        assertEquals("Gemini kotası doldu, OpenRouter'a geçildi", notice.text)
+        assertEquals(com.gencode.app.client.chat.data.NoticeKind.PROVIDER_SWITCHED, notice.kind)
+
+        val all = ChatTimeline.reduce(out, listOf(GenCodeEvent.ProvidersExhausted(s, "Tüm sağlayıcılar dolu", 9L)))
+        assertEquals(com.gencode.app.client.chat.data.NoticeKind.PROVIDERS_EXHAUSTED, (all.last() as com.gencode.app.client.chat.data.NoticeItem).kind)
+    }
+
+    // ---- geçmiş ----------------------------------------------------------------------------------
+
+    private val history = listOf(
+        HistoryEntry.User("u1", "merhaba"),
+        HistoryEntry.Event(GenCodeEvent.TextEnd(s, m, 0, "Selam")),
+        HistoryEntry.Event(GenCodeEvent.ToolCalled(s, m, "t1", "bash")),
+    )
+
+    @Test fun historyBuildsItemsAndClosesUnfinishedToolsWhenIdle() {
+        val out = ChatTimeline.fromHistory(history)
+        assertEquals(listOf("u:u1", "t:$m:0", "tool:t1"), out.map { it.key })
+        assertEquals(SendState.SENT, (out[0] as UserItem).sendState)
+        assertEquals(ToolStatus.INTERRUPTED, (out[2] as ToolItem).status)
+
+        val running = ChatTimeline.fromHistory(history, running = true)
+        assertEquals(ToolStatus.RUNNING, (running[2] as ToolItem).status)
+    }
+
+    @Test fun mergeKeepsHistoryOrderAndAppendsLiveOnlyItems() {
+        val hist = ChatTimeline.fromHistory(history, running = true)
+        val live = ChatTimeline.reduce(
+            emptyList(),
+            listOf(
+                GenCodeEvent.ToolFinished(s, m, "t1", "bash", success = true, output = "ok"),
+                GenCodeEvent.TextDelta(s, "msg2", 0, "Yeni"),
+            ),
+        ) + UserItem("u:local", "merhaba", SendState.SENT) + UserItem("u:fail", "gitmedi", SendState.FAILED)
+
+        val out = ChatTimeline.mergeHistory(hist, live)
+        assertEquals(listOf("u:u1", "t:$m:0", "tool:t1", "t:msg2:0", "u:fail"), out.map { it.key })
+        // Canlıdaki bitmiş araç geçmişteki "çalışıyor"dan önceliklidir.
+        assertEquals(ToolStatus.SUCCESS, (out[2] as ToolItem).status)
+    }
+
+    @Test fun mergePrefersFinishedHistoryToolOverStaleLiveOne() {
+        val hist = ChatTimeline.fromHistory(
+            listOf(
+                HistoryEntry.Event(GenCodeEvent.ToolCalled(s, m, "t1", "bash")),
+                HistoryEntry.Event(GenCodeEvent.ToolFinished(s, m, "t1", "bash", success = true)),
+            ),
+        )
+        val live = ChatTimeline.reduce(emptyList(), listOf(GenCodeEvent.ToolCalled(s, m, "t1", "bash")))
+        assertEquals(ToolStatus.SUCCESS, (ChatTimeline.mergeHistory(hist, live).single() as ToolItem).status)
     }
 }

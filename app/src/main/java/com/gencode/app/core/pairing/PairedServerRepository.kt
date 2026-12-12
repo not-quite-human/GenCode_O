@@ -35,8 +35,11 @@ class PairedServerRepository(
     /** Depoyu bir kez okur (Keystore çağrısı ana iş parçacığında yapılmasın diye IO'da). */
     suspend fun load() = withContext(io) { mutex.withLock { loadLocked() } }
 
-    /** Yeni eşleşmeyi kaydeder (aynı tablet varsa üzerine yazar) ve etkin sunucu yapar. */
-    suspend fun upsert(payload: PairingPayload): PairedServer = withContext(io) {
+    /**
+     * Yeni eşleşmeyi kaydeder (aynı sunucu varsa üzerine yazar) ve etkin sunucu yapar.
+     * [kind] null ise var olan kaydın türü korunur (yeni kayıtta Android).
+     */
+    suspend fun upsert(payload: PairingPayload, kind: DeviceKind? = null): PairedServer = withContext(io) {
         mutex.withLock {
             loadLocked()
             val current = _state.value
@@ -48,6 +51,7 @@ class PairedServerRepository(
                 port = payload.port,
                 token = payload.token,
                 pairedAtMillis = clock(),
+                kind = kind ?: existing?.kind ?: DeviceKind.ANDROID,
             )
             val servers = if (existing != null) {
                 current.servers.map { if (it.id == existing.id) server else it }
@@ -64,6 +68,19 @@ class PairedServerRepository(
             loadLocked()
             val current = _state.value
             if (current.servers.any { it.id == id }) commit(current.copy(activeId = id))
+        }
+    }
+
+    /** Kayıtlı sunucunun adını ve türünü değiştirir (bağlantı bilgilerine dokunmaz). Boş ad yok sayılır. */
+    suspend fun edit(id: String, name: String, kind: DeviceKind) = withContext(io) {
+        mutex.withLock {
+            loadLocked()
+            val current = _state.value
+            val clean = name.trim()
+            val servers = current.servers.map {
+                if (it.id == id) it.copy(name = clean.ifEmpty { it.name }, kind = kind) else it
+            }
+            if (servers != current.servers) commit(current.copy(servers = servers))
         }
     }
 

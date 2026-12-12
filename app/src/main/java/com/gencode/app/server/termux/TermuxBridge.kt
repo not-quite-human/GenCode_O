@@ -100,23 +100,32 @@ class TermuxBridge(
     suspend fun checkSetup(): SetupReport {
         if (!isTermuxInstalled()) return SetupReport(SetupState.TERMUX_NOT_INSTALLED)
         if (!hasRunCommandPermission()) return SetupReport(SetupState.PERMISSION_NOT_GRANTED)
+        // 1) Hızlı ping: Termux'a hiç ulaşılabiliyor mu? (Soğuk başlangıç için cömert ama sınırlı süre.)
+        val ping = runCustomCommand(TermuxCommands.PING, PING_TIMEOUT_MS)
+        if (ping is CommandResult.Failed) return failedReport(ping)
+        // 2) Araçların kurulu olup olmadığı (dosya sistemi kontrolü; hızlı).
         return when (val r = runCustomCommand(TermuxCommands.setupProbe(config), SETUP_PROBE_TIMEOUT_MS)) {
-            is CommandResult.Failed -> when (r.reason) {
-                FailureReason.TERMUX_NOT_INSTALLED -> SetupReport(SetupState.TERMUX_NOT_INSTALLED)
-                FailureReason.PERMISSION_NOT_GRANTED -> SetupReport(SetupState.PERMISSION_NOT_GRANTED)
-                FailureReason.EXTERNAL_APPS_DISABLED -> SetupReport(SetupState.EXTERNAL_APPS_DISABLED)
-                else -> SetupReport(SetupState.TERMUX_NOT_RESPONDING, r.detail ?: r.reason.name)
-            }
-            is CommandResult.Finished -> {
-                val m = TermuxCommands.parseSetupMarkers(r.stdout)
-                when {
-                    !m.proot -> SetupReport(SetupState.PROOT_DISTRO_MISSING)
-                    !m.distro -> SetupReport(SetupState.DISTRO_MISSING)
-                    !m.openCode -> SetupReport(SetupState.OPENCODE_MISSING)
-                    else -> SetupReport(SetupState.READY)
-                }
-            }
+            is CommandResult.Failed -> failedReport(r)
+            is CommandResult.Finished ->
+                TermuxCommands.evaluateSetup(TermuxCommands.parseSetupMarkers(r.stdout), config)
         }
+    }
+
+    private fun failedReport(r: CommandResult.Failed): SetupReport = when (r.reason) {
+        FailureReason.TERMUX_NOT_INSTALLED -> SetupReport(SetupState.TERMUX_NOT_INSTALLED)
+        FailureReason.PERMISSION_NOT_GRANTED -> SetupReport(SetupState.PERMISSION_NOT_GRANTED)
+        FailureReason.EXTERNAL_APPS_DISABLED -> SetupReport(SetupState.EXTERNAL_APPS_DISABLED)
+        else -> SetupReport(SetupState.TERMUX_NOT_RESPONDING, describe(r))
+    }
+
+    /** Kullanıcıya gösterilecek, nedeni ayırt eden kısa teşhis metni. */
+    private fun describe(r: CommandResult.Failed): String = when (r.reason) {
+        FailureReason.TIMEOUT ->
+            "TIMEOUT: Termux komuta hiç yanıt vermedi (Termux'u bir kez aç; pil kısıtlaması 'Kısıtlanmamış' olmalı; " +
+                "allow-external-apps ekledikten sonra Termux'u kapatıp aç)"
+        FailureReason.TERMUX_SERVICE_UNAVAILABLE ->
+            "SERVICE: Termux RunCommandService başlatılamadı" + (r.detail?.let { " — $it" } ?: "")
+        else -> "${r.reason.name}: ${r.detail ?: "-"}"
     }
 
     // ---- Genel komut çalıştırma ----------------------------------------------------------------
@@ -217,17 +226,9 @@ class TermuxBridge(
     private fun parseResult(intent: Intent): CommandResult {
         val bundle = intent.getBundleExtra(EXTRA_RESULT_BUNDLE)
             ?: return CommandResult.Failed(FailureReason.TERMUX_ERROR, "Termux sonuç döndürmedi.")
-        val err = bundle.getInt(RESULT_ERR, 0)
-        val errmsg = bundle.getString(RESULT_ERRMSG).orEmpty()
-        if (err != 0) {
-            val reason = if (errmsg.contains("allow-external-apps")) {
-                FailureReason.EXTERNAL_APPS_DISABLED
-            } else {
-                FailureReason.TERMUX_ERROR
-            }
-            return CommandResult.Failed(reason, errmsg.ifBlank { "Termux hata kodu: $err" })
-        }
-        return CommandResult.Finished(
+        return TermuxResults.interpret(
+            err = bundle.getInt(RESULT_ERR, TermuxResults.ERR_OK),
+            errmsg = bundle.getString(RESULT_ERRMSG).orEmpty(),
             exitCode = bundle.getInt(RESULT_EXIT_CODE, -1),
             stdout = bundle.getString(RESULT_STDOUT).orEmpty(),
             stderr = bundle.getString(RESULT_STDERR).orEmpty(),
@@ -263,7 +264,8 @@ class TermuxBridge(
         private const val RESULT_ACTION_PREFIX = "com.gencode.app.TERMUX_RESULT."
         private const val DEFAULT_TIMEOUT_MS = 60_000L
         private const val LAUNCH_TIMEOUT_MS = 30_000L
-        private const val SETUP_PROBE_TIMEOUT_MS = 90_000L
+        private const val PING_TIMEOUT_MS = 45_000L
+        private const val SETUP_PROBE_TIMEOUT_MS = 30_000L
         private const val POLL_INTERVAL_MS = 1_000L
     }
 }

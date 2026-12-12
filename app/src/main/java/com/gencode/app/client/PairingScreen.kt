@@ -1,5 +1,6 @@
 package com.gencode.app.client
 
+import com.gencode.app.ui.components.GenCard
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,22 +25,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gencode.app.R
+import com.gencode.app.core.pairing.DeviceKind
 import com.gencode.app.core.pairing.InvalidReason
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 /**
- * "Tabletteki QR kodu okut" ekranı + elle giriş (IP, port, token).
+ * "Sunucudaki QR kodu okut" ekranı + elle giriş (IP, port, token).
  * QR okuma zxing-android-embedded'ın `ScanContract`'ı ile yapılır (kamera iznini kütüphanenin
  * CaptureActivity'si ister).
  *
- * @param onBack null değilse "Geri" butonu gösterilir (kayıtlı tablet varken yeni ekleme).
+ * @param onBack null değilse "Geri" butonu gösterilir (kayıtlı sunucu varken yeni ekleme).
  */
 @Composable
 fun PairingScreen(
     error: PairError?,
     onScanned: (String?) -> Unit,
-    onManual: (name: String, hosts: String, port: String, token: String) -> Unit,
+    onManual: (name: String, hosts: String, port: String, token: String, kind: DeviceKind) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -54,6 +55,7 @@ fun PairingScreen(
     var hosts by rememberSaveable { mutableStateOf("") }
     var port by rememberSaveable { mutableStateOf("8080") }
     var token by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf(DeviceKind.ANDROID) }
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -69,7 +71,7 @@ fun PairingScreen(
                         .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                         .setPrompt(scanPrompt)
                         .setBeepEnabled(false)
-                        .setOrientationLocked(false)
+                        .setOrientationLocked(true) // manifest: CaptureActivity dikey (portrait)
                         .setBarcodeImageEnabled(false),
                 )
             },
@@ -80,7 +82,7 @@ fun PairingScreen(
             Text(pairErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        GenCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.client_manual_title), style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
@@ -88,6 +90,7 @@ fun PairingScreen(
                     label = { Text(stringResource(R.string.client_manual_name)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                DeviceKindPicker(kind, onChange = { kind = it })
                 OutlinedTextField(
                     value = hosts, onValueChange = { hosts = it },
                     label = { Text(stringResource(R.string.client_manual_host)) },
@@ -108,7 +111,7 @@ fun PairingScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedButton(
-                    onClick = { onManual(name, hosts, port, token) },
+                    onClick = { onManual(name, hosts, port, token, kind) },
                     enabled = hosts.isNotBlank() && token.isNotBlank(),
                 ) { Text(stringResource(R.string.client_manual_save)) }
             }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_kind_title">Device type</string>
+    <string name="device_kind_android">Android server</string>
+    <string name="device_kind_computer">Computer</string>
+    <string name="device_kind_computer_hint">The computer must run a GenCode compatible API (address, port and token are entered the same way).</string>
+
+    <string name="server_status_connected">Connected</string>
+    <string name="server_status_connecting">Connecting</string>
+    <string name="server_status_failed">Not connected</string>
+    <string name="server_status_online">Online</string>
+    <string name="server_status_app_off">On, GenCode stopped</string>
+    <string name="server_status_offline">Unreachable</string>
+    <string name="server_status_unknown">Checking…</string>
+
+    <string name="server_edit">Edit</string>
+    <string name="server_edit_title">Edit server</string>
+    <string name="server_switch_title">Switch server</string>
+    <string name="server_switch_manage">Manage servers</string>
+</resources>

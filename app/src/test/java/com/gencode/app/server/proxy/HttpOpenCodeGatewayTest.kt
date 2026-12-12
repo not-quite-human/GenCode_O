@@ -80,6 +80,86 @@ class HttpOpenCodeGatewayTest {
     }
 
     @Test
+    fun sessionHistoryAsksNewestFirstAndMaps() = runBlocking {
+        val gw = gateway {
+            json(
+                """{"data":[{"id":"msg_2","type":"assistant","time":{"created":2},"content":[{"type":"text","text":"selam"}]},
+                   {"id":"msg_1","type":"user","text":"merhaba","time":{"created":1}}],
+                   "cursor":{"previous":null,"next":"c2"}}""",
+            )
+        }
+        val h = gw.sessionHistory("ses_1", 50)
+        val req = requests.single()
+        assertEquals("/api/session/ses_1/message", req.url.encodedPath)
+        assertEquals("50", req.url.parameters["limit"])
+        assertEquals("desc", req.url.parameters["order"])
+        assertTrue(h.hasMore)
+        assertEquals(com.gencode.app.core.api.HistoryEntry.User("msg_1", "merhaba", 1), h.entries.first())
+        assertEquals(2, h.entries.size)
+    }
+
+    @Test
+    fun sessionDiffForWholeSessionUsesFirstAndLastPrompt() = runBlocking {
+        val gw = gateway { req ->
+            when {
+                req.url.encodedPath.endsWith("/message") && req.url.parameters["order"] == "asc" ->
+                    json("""{"data":[{"id":"msg_first","type":"user","text":"a","time":{"created":1}}],"cursor":{}}""")
+                req.url.encodedPath.endsWith("/message") ->
+                    json("""{"data":[{"id":"msg_last","type":"user","text":"b","time":{"created":9}}],"cursor":{}}""")
+                else -> json(
+                    """{"data":[{"file":"src/a.kt","patch":"@@ -1 +1 @@\n-x\n+y","additions":1,"deletions":1,"status":"modified"},
+                       {"patch":"bozuk"}]}""",
+                )
+            }
+        }
+        val files = gw.sessionDiff("ses_1", wholeSession = true)
+        val diffReq = requests.last()
+        assertEquals("/api/session/ses_1/diff", diffReq.url.encodedPath)
+        assertEquals("msg_first", diffReq.url.parameters["from"])
+        assertEquals("msg_last", diffReq.url.parameters["to"])
+        assertEquals("user", requests.first().url.parameters["type"])
+        assertEquals(listOf("src/a.kt"), files.map { it.path })
+        assertEquals(1, files.single().additions)
+    }
+
+    @Test
+    fun sessionDiffForTurnUsesDefaults() = runBlocking {
+        val gw = gateway { json("""{"data":[]}""") }
+        assertTrue(gw.sessionDiff("ses_1", wholeSession = false).isEmpty())
+        val req = requests.single()
+        assertEquals(null, req.url.parameters["from"])
+        assertEquals("3", req.url.parameters["context"])
+    }
+
+    @Test
+    fun sessionUsageCombinesSessionAndContextWindow() = runBlocking {
+        val gw = gateway { req ->
+            if (req.url.encodedPath.endsWith("/context/usage")) {
+                json("""{"data":{"window":{"measured":1200,"limit":128000,"lastOutput":1,"lastReasoning":0,"model":{"id":"m2","providerID":"p"}}}}""")
+            } else {
+                json("""{"data":{"id":"ses_1","cost":0.25,"tokens":{"input":10,"output":5,"reasoning":1,"cache":{"read":3,"write":2}},"time":{"created":1,"updated":2}}}""")
+            }
+        }
+        val u = gw.sessionUsage("ses_1")
+        assertEquals(1200L, u.contextTokens)
+        assertEquals(128000L, u.contextLimit)
+        assertEquals(0.25, u.cost!!, 0.0)
+        assertEquals(21L, u.tokens!!.total)
+        assertEquals("m2", u.model!!.modelId)
+    }
+
+    @Test
+    fun sessionUsageSurvivesMissingExperimentalEndpoint() = runBlocking {
+        val gw = gateway { req ->
+            if (req.url.encodedPath.endsWith("/context/usage")) json("""{"message":"yok"}""", HttpStatusCode.NotFound)
+            else json("""{"data":{"id":"ses_1","cost":1.5,"tokens":{"input":1,"output":1,"reasoning":0,"cache":{"read":0,"write":0}}}}""")
+        }
+        val u = gw.sessionUsage("ses_1")
+        assertEquals(null, u.contextLimit)
+        assertEquals(1.5, u.cost!!, 0.0)
+    }
+
+    @Test
     fun abortReadsInterruptedFlag() = runBlocking {
         val gw = gateway { json("""{"interrupted":true}""") }
         assertTrue(gw.abort("ses_1"))

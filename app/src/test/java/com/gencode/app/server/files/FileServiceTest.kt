@@ -39,6 +39,47 @@ class FileServiceTest {
         assertEquals("dir", r.entries.first { it.name == "adir" }.type)
     }
 
+    // ---- arama (tüm alt klasörler) ----------------------------------------------------------------
+
+    @Test fun search_findsMatchesInAllSubfolders() {
+        write("Rapor.txt"); write("a/b/c/eski-rapor.md"); write("a/notlar.txt"); f("x/raporlar").mkdirs()
+        val r = service.search(root.path, "RAPOR")
+        assertEquals(listOf("raporlar", "eski-rapor.md", "Rapor.txt"), r.entries.map { it.name })
+        assertEquals(f("a/b/c/eski-rapor.md").path, r.entries.first { it.name == "eski-rapor.md" }.path)
+        assertFalse(r.truncated)
+    }
+
+    @Test fun search_startsFromGivenFolderOnly() {
+        write("a/rapor.txt"); write("b/rapor.txt")
+        assertEquals(listOf(f("a/rapor.txt").path), service.search(f("a").path, "rapor").entries.map { it.path })
+    }
+
+    @Test fun search_withoutPathSearchesAllRoots() {
+        write("deep/er/rapor.txt")
+        assertEquals("", service.search(null, "rapor").path)
+        assertEquals(1, service.search("", "rapor").entries.size)
+    }
+
+    @Test fun search_skipsTrashAndPartialUploads() {
+        write("rapor.txt")
+        service.trash(f("rapor.txt").path)
+        write("sub/.rapor2.txt.123.gencode-part")
+        assertTrue(service.search(root.path, "rapor").entries.isEmpty())
+    }
+
+    @Test fun search_stopsAtLimitAndSaysSo() {
+        repeat(5) { write("d$it/rapor$it.txt") }
+        val r = service.search(root.path, "rapor", maxResults = 3)
+        assertEquals(3, r.entries.size)
+        assertTrue(r.truncated)
+    }
+
+    @Test fun search_rejectsEmptyQueryAndTraversal() {
+        fails(HttpStatusCode.BadRequest) { service.search(root.path, "  ") }
+        fails(HttpStatusCode.Forbidden) { service.search("${root.path}/../..", "x") }
+        fails(HttpStatusCode.NotFound) { service.search(f("yok").path, "x") }
+    }
+
     @Test fun list_subdirHasParent() {
         write("a/b.txt")
         assertEquals(f("a").parent, service.list(f("a").path).parent)

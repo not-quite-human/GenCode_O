@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="models_title">Modeller</string>
+    <string name="models_refresh">Yenile</string>
+    <string name="models_add">Model ekle</string>
+    <string name="models_add_title">Model ekle</string>
+    <string name="models_search">Ara (sağlayıcı ya da model)</string>
+    <string name="models_manual">Elle: sağlayıcı/model</string>
+    <string name="models_add_manual">Elle ekle</string>
+    <string name="models_cancel">Vazgeç</string>
+    <string name="models_none_available">OpenCode\'da bağlı sağlayıcı modeli bulunamadı. Sunucuda OpenCode\'da /connect ile sağlayıcı bağla ya da aşağıya elle yaz.</string>
+    <string name="models_no_match">Eşleşen model yok.</string>
+    <string name="models_no_account_rotation">Her sağlayıcı tek hesaptır. Aynı sağlayıcının birden çok hesabını döndürmek kullanım şartlarına aykırıdır; GenCode yalnızca farklı sağlayıcılar arasında geçer.</string>
+    <string name="models_help">Sürükleyerek öncelik sırasını değiştir. Bir sağlayıcının ücretsiz kotası dolunca sıradakine otomatik geçilir ve son yönerge yeniden gönderilir. API anahtarları sunucudaki OpenCode\'da durur.</string>
+    <string name="models_empty">Liste boş. Boşken OpenCode kendi seçtiği modeli kullanır ve otomatik geçiş yapılmaz.</string>
+    <string name="models_reset_hour">Kota sıfırlama saati</string>
+    <string name="models_reset_hour_help">Hata bekleme süresi bildirmezse dolu sağlayıcı bu saatte yeniden denenir (sunucunun saatine göre).</string>
+    <string name="models_drag">Sırayı değiştirmek için sürükle</string>
+    <string name="models_more">Seçenekler</string>
+    <string name="models_activate">Aktif yap</string>
+    <string name="models_activate_anyway">Dolu işaretini kaldır ve aktif yap</string>
+    <string name="models_remove">Listeden çıkar</string>
+    <string name="models_status_active">Aktif</string>
+    <string name="models_status_ready">Sırada</string>
+    <string name="models_status_exhausted">Dolu</string>
+    <string name="models_status_exhausted_until">Dolu · açılış: %1$s</string>
+    <string name="models_same_provider_note">%1$s kotası bu sağlayıcının tüm modelleri için geçerli.</string>
+    <string name="models_all_exhausted">Listedeki tüm sağlayıcıların kotası dolu.</string>
+    <string name="models_all_exhausted_until">Listedeki tüm sağlayıcıların kotası dolu. En erken açılış: %1$s.</string>
+    <string name="models_time_today">bugün %1$s</string>
+    <string name="models_time_tomorrow">yarın %1$s</string>
+    <string name="models_not_connected">Sunucuya bağlı değil.</string>
+    <string name="models_servers">Sunucular</string>
+    <string name="models_retry">Tekrar dene</string>
+    <string name="models_api_key">API anahtarı gir</string>
+    <string name="models_key_title">OpenCode API anahtarı</string>
+    <string name="models_key_body">Anahtar sunucudaki OpenCode\'a kaydedilir; kumandada saklanmaz.</string>
+    <string name="models_key_provider">Sağlayıcı (ör. openrouter)</string>
+    <string name="models_key_field">API anahtarı</string>
+    <string name="models_key_save">Kaydet</string>
+    <string name="models_key_saved">%1$s için API anahtarı kaydedildi.</string>
+    <string name="models_key_failed">API anahtarı kaydedilemedi: %1$s</string>
+    <string name="models_key_show">Göster</string>
+    <string name="models_key_hide">Gizle</string>
+</resources>

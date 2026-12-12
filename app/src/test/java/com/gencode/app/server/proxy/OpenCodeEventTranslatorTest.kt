@@ -13,6 +13,18 @@ class OpenCodeEventTranslatorTest {
     private val t = OpenCodeEventTranslator()
 
     @Test
+    fun usageUpdatedCarriesCostAndTokens() {
+        val out = t.translate(
+            """{"id":"e","created":1,"type":"session.usage.updated","data":{"sessionID":"ses_1","cost":0.75,
+               "tokens":{"input":100,"output":20,"reasoning":5,"cache":{"read":40,"write":0}}}}""",
+        )
+        val e = out.single() as GenCodeEvent.UsageUpdated
+        assertEquals("ses_1", e.sessionId)
+        assertEquals(0.75, e.cost!!, 0.0)
+        assertEquals(165L, e.tokens!!.total)
+    }
+
+    @Test
     fun textDeltaAndEnd() {
         assertEquals(
             listOf(GenCodeEvent.TextDelta("ses_1", "msg_1", 0, "Merhaba")),
@@ -99,4 +111,27 @@ class OpenCodeEventTranslatorTest {
         // sessionID eksik
         assertEquals(emptyList<GenCodeEvent>(), t.translate("""{"type":"session.text.delta","data":{"delta":"x"}}"""))
     }
+
+    @Test
+    fun quotaErrorsCarryStatusAndRetryAfter() {
+        val t = OpenCodeEventTranslator()
+        val failed = t.translate(Raw.EXEC_FAILED_QUOTA_429)
+        val state = failed[0] as GenCodeEvent.SessionState
+        assertEquals(SessionRunState.FAILED, state.state)
+        assertEquals("provider.quota", state.errorKind)
+        assertEquals(429, state.errorStatus)
+        val err = failed[1] as GenCodeEvent.Error
+        assertEquals(429, err.status)
+
+        val retry = t.translate(Raw.RETRY_RATE_LIMIT_429).single() as GenCodeEvent.SessionState
+        assertEquals(SessionRunState.RETRYING, retry.state)
+        assertEquals("provider.rate-limit", retry.errorKind)
+        assertEquals(30_000L, retry.retryAfterMs)
+        assertEquals(3, retry.attempt)
+
+        val step = t.translate(Raw.STEP_FAILED_QUOTA_429).single() as GenCodeEvent.Error
+        assertEquals("provider.quota", step.kind)
+        assertEquals("msg_2", step.messageId)
+    }
 }
+

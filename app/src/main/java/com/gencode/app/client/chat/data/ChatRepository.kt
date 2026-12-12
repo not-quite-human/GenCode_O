@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
  * Sohbetin tek doğruluk kaynağı. `/api/events` akışını dinler, oturum başına çizelgeyi ([ChatTimeline]) ve
  * çalışma durumunu tutar, REST eylemlerini ([ChatApi]) sarar.
  *
- * SINIRLAMA: Sunucuda geçmiş mesajları okuyan uç yok; çizelge yalnızca bu kumanda akışa bağlıyken gelen olaylardan
- * (ve bu telefondan gönderilen yönergelerden) oluşur. Uygulama kapanınca bellekteki geçmiş gider.
+ * Geçmiş: bir oturum açılınca (ve bağlantı yeniden kurulunca) [loadHistory] OpenCode'da saklanan mesajları okur ve
+ * canlı çizelgeyle birleştirir; böylece uygulama kapanıp açılsa da, oturumlar arasında geçilse de konuşma kaybolmaz.
  */
 class ChatRepository(
     private val api: ChatApi,
@@ -42,6 +42,24 @@ class ChatRepository(
     val runtime: StateFlow<Map<String, SessionRuntime>> = _runtime.asStateFlow()
 
     private val _timelines = MutableStateFlow<Map<String, List<ChatItem>>>(emptyMap())
+
+    private val alertDetector = ChatAlertDetector()
+    private val _alerts = kotlinx.coroutines.flow.MutableSharedFlow<ChatAlert>(extraBufferCapacity = 32)
+
+    /** Bildirim gerektiren anlar: uzun iş bitti, yapay zekâ soru soruyor / izin istiyor. */
+    val alerts: kotlinx.coroutines.flow.SharedFlow<ChatAlert> = _alerts
+
+    private val _usage = MutableStateFlow<Map<String, com.gencode.app.core.api.SessionUsage>>(emptyMap())
+
+    /** Oturum başına bağlam doluluğu, token ve maliyet. */
+    val usage: StateFlow<Map<String, com.gencode.app.core.api.SessionUsage>> = _usage.asStateFlow()
+
+    /** Geçmişi şu an yüklenen oturumlar. */
+    private val _historyLoading = MutableStateFlow<Set<String>>(emptySet())
+    val historyLoading: StateFlow<Set<String>> = _historyLoading.asStateFlow()
+
+    /** Ekranda açık olan oturum: akış yeniden kurulunca geçmişi tazelenir. */
+    @Volatile private var watched: String? = null
 
     private var endpoint: ChatEndpoint? = null
     private var job: Job? = null
@@ -86,11 +104,52 @@ class ChatRepository(
             e.sessionId?.let { perSession.getOrPut(it) { ArrayList() }.add(e) }
         }
 
+        // Alt ajan (ör. `task`) oturumları listede gösterilmez; onların sorduğu soru/izin kartları da ana oturumda
+        // görünsün, yoksa yapay zekâ kullanıcının hiç göremediği bir yanıtı bekler.
+        val parents = HashMap<String, String?>()
+        _sessions.value.forEach { parents[it.id] = it.parentId }
+        batch.forEach { if (it is GenCodeEvent.SessionCreated) parents[it.sessionId] = it.parentId }
+        for (e in batch) {
+            if (!ChatTimeline.isUserPrompt(e)) continue
+            val sid = e.sessionId ?: continue
+            val root = ChatTimeline.rootSession(sid, parents)
+            if (root != sid) perSession.getOrPut(root) { ArrayList() }.add(e)
+        }
+
+        if (resync) alertDetector.reset()
+        alertDetector.onEvents(
+            batch, nowMs(),
+            isChild = { parents[it] != null },
+            rootOf = { ChatTimeline.rootSession(it, parents) },
+        ).forEach { _alerts.tryEmit(it) }
+
         if (resync) {
             // Kopukluk sırasında bitiş olayları kaçmış olabilir: takılı "akıyor/çalışıyor" göstergelerini temizle.
             _runtime.value = emptyMap()
             _timelines.update { m -> m.mapValues { ChatTimeline.finishStreaming(it.value) } }
             refreshSessions()
+            // Kopukluk sırasında kaçan mesajları açık oturum için sunucudan tamamla.
+            watched?.let { id ->
+                scope.launch {
+                    try {
+                        loadHistory(id)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: ApiException) {
+                        // Sessiz: bağlantı çubuğu durumu zaten gösteriyor.
+                    }
+                }
+            }
+        }
+
+        if (batch.any { it is GenCodeEvent.UsageUpdated }) _usage.update { UsageLogic.reduce(it, batch) }
+        // Açık oturumun işi bitince bağlam doluluğunu yeniden ölç.
+        watched?.let { id ->
+            val finished = batch.any {
+                it is GenCodeEvent.SessionState && it.sessionId == id &&
+                    it.state != SessionRunState.BUSY && it.state != SessionRunState.RETRYING
+            }
+            if (finished) scope.launch { refreshUsage(id) }
         }
 
         if (perSession.isEmpty()) return
@@ -170,6 +229,39 @@ class ChatRepository(
         }
     }
 
+    /**
+     * [sessionId] oturumunun geçmişini sunucudan okuyup çizelgeyle birleştirir. Bağlı değilse bir şey yapmaz.
+     * @throws ApiException geçmiş okunamazsa.
+     */
+    suspend fun loadHistory(sessionId: String) {
+        val ep = endpoint ?: return
+        watched = sessionId
+        _historyLoading.update { it + sessionId }
+        try {
+            val history = api.history(ep, sessionId)
+            val running = _runtime.value[sessionId]?.isRunning == true
+            val items = ChatTimeline.fromHistory(history.entries, running)
+            _timelines.update { m -> m + (sessionId to ChatTimeline.mergeHistory(items, m[sessionId].orEmpty())) }
+        } finally {
+            _historyLoading.update { it - sessionId }
+        }
+    }
+
+    suspend fun diff(sessionId: String, scope: com.gencode.app.core.api.DiffScope) =
+        api.diff(requireEndpoint(), sessionId, scope).files
+
+    /** Kullanım bilgisini sunucudan okur; hata sessizce yutulur (üst çubuk tahmine döner). */
+    suspend fun refreshUsage(sessionId: String) {
+        val ep = endpoint ?: return
+        try {
+            val u = api.usage(ep, sessionId)
+            _usage.update { it + (sessionId to u) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: ApiException) {
+        }
+    }
+
     // ---- eylemler ------------------------------------------------------------------------------
 
     suspend fun createSession(title: String? = null): SessionInfo {
@@ -179,12 +271,17 @@ class ChatRepository(
     }
 
     /** Yönergeyi çizelgeye iyimser ekler, sunucuya yollar. Başarısızsa mesaj "gönderilemedi" olur ve istisna fırlar. */
-    suspend fun send(sessionId: String, text: String) {
+    suspend fun send(sessionId: String, text: String, model: com.gencode.app.core.api.ModelRef? = null) {
         val key = "u:${UUID.randomUUID()}"
         updateTimeline(sessionId) { it + UserItem(key, text, SendState.SENDING) }
         try {
-            api.prompt(requireEndpoint(), sessionId, text)
-            updateTimeline(sessionId) { l -> l.replaceKey(key) { (it as UserItem).copy(sendState = SendState.SENT) } }
+            val response = api.prompt(requireEndpoint(), sessionId, text, model)
+            // Sunucunun mesaj kimliğiyle yeniden anahtarla: geçmiş yüklenince aynı yönerge ikinci kez görünmesin.
+            val serverKey = ChatTimeline.userKey(response.messageId)
+            updateTimeline(sessionId) { l ->
+                if (l.any { it.key == serverKey }) l.filterNot { it.key == key }
+                else l.replaceKey(key) { (it as UserItem).copy(key = serverKey, sendState = SendState.SENT) }
+            }
             _runtime.update { if (it[sessionId]?.isRunning == true) it else it + (sessionId to SessionRuntime(SessionRunState.BUSY)) }
         } catch (e: ApiException) {
             updateTimeline(sessionId) { l ->
@@ -194,6 +291,13 @@ class ChatRepository(
         }
     }
 
+    suspend fun deleteSession(sessionId: String) {
+        api.deleteSession(requireEndpoint(), sessionId)
+        _sessions.update { l -> l.filterNot { it.id == sessionId } }
+        _timelines.update { it - sessionId }
+        _runtime.update { it - sessionId }
+    }
+
     suspend fun abort(sessionId: String) {
         val aborted = api.abort(requireEndpoint(), sessionId)
         if (!aborted) _runtime.update { it + (sessionId to SessionRuntime(SessionRunState.IDLE)) }
@@ -201,19 +305,42 @@ class ChatRepository(
 
     suspend fun replyPermission(sessionId: String, permissionId: String, decision: PermissionDecision) {
         val key = "perm:$permissionId"
-        updateTimeline(sessionId) { l ->
-            l.replaceKey(key) { (it as PermissionItem).copy(status = PermissionStatus.SENDING, error = null) }
-        }
+        updateEverywhere(key) { (it as PermissionItem).copy(status = PermissionStatus.SENDING, error = null) }
         try {
             api.replyPermission(requireEndpoint(), sessionId, permissionId, decision)
-            updateTimeline(sessionId) { l ->
-                l.replaceKey(key) { (it as PermissionItem).copy(status = PermissionStatus.RESOLVED, decision = decision) }
+            updateEverywhere(key) { (it as PermissionItem).copy(status = PermissionStatus.RESOLVED, decision = decision) }
+        } catch (e: ApiException) {
+            updateEverywhere(key) { (it as PermissionItem).copy(status = PermissionStatus.PENDING, error = e.userMessage) }
+            throw e
+        }
+    }
+
+    /** [answer] null ise soru iptal edilir (vazgeç). */
+    suspend fun replyForm(sessionId: String, formId: String, answer: kotlinx.serialization.json.JsonObject?) {
+        val key = "form:$formId"
+        // Soru, alt ajan oturumundan geldiyse ana oturumun çizelgesinde de durur: hepsini birlikte güncelle.
+        updateEverywhere(key) { (it as FormItem).copy(status = PermissionStatus.SENDING, error = null) }
+        try {
+            api.replyForm(requireEndpoint(), sessionId, formId, answer)
+            updateEverywhere(key) {
+                val f = it as FormItem
+                // Yanıt olayı HTTP yanıtından önce geldiyse sonucu zaten yazılmıştır; ezme.
+                if (f.status == PermissionStatus.RESOLVED) f
+                else f.copy(status = PermissionStatus.RESOLVED, answer = answer, cancelled = answer == null)
             }
         } catch (e: ApiException) {
-            updateTimeline(sessionId) { l ->
-                l.replaceKey(key) { (it as PermissionItem).copy(status = PermissionStatus.PENDING, error = e.userMessage) }
+            updateEverywhere(key) {
+                val f = it as FormItem
+                if (f.status == PermissionStatus.RESOLVED) f else f.copy(status = PermissionStatus.PENDING, error = e.userMessage)
             }
             throw e
+        }
+    }
+
+    /** [key] anahtarlı öğeyi bulunduğu tüm oturum çizelgelerinde günceller. */
+    private fun updateEverywhere(key: String, f: (ChatItem) -> ChatItem) {
+        _timelines.update { m ->
+            m.mapValues { (_, l) -> if (l.any { it.key == key }) l.replaceKey(key, f) else l }
         }
     }
 

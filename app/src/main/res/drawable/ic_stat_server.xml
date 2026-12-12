@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bildirim küçük ikonu: tek renkli (beyaz) sunucu rafı. -->
+<!-- Bildirim küçük ikonu: tek renkli GenCode logosu (G halkası + ">_"). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4,4h16v4H4zM4,10h16v4H4zM4,16h16v4H4z" />
+        android:fillColor="#00000000"
+        android:pathData="M17.2,7.6 A7,7 0 1,0 19,12"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M9.4,9 L11.9,11.5 L9.4,14"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M13.5,14.4 L16.2,14.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
 </vector>

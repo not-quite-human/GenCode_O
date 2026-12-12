@@ -1,6 +1,5 @@
 package com.gencode.app.client.chat.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,7 +27,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gencode.app.R
+import com.gencode.app.ui.components.MotionVisibility
 import com.gencode.app.client.chat.data.Diffs
 import com.gencode.app.client.chat.data.ToolItem
 import com.gencode.app.client.chat.data.ToolKind
@@ -65,9 +64,14 @@ fun ToolCard(item: ToolItem, modifier: Modifier = Modifier) {
     val stats = remember(view.diff) { view.diff?.let(Diffs::counts) }
     val failed = item.status == ToolStatus.FAILED
 
-    ElevatedCard(
+    OutlinedCard(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
+        shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (failed) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        colors = CardDefaults.outlinedCardColors(
             containerColor = if (failed) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
             else MaterialTheme.colorScheme.surfaceContainerLow,
         ),
@@ -110,10 +114,15 @@ fun ToolCard(item: ToolItem, modifier: Modifier = Modifier) {
                 )
             }
 
-            AnimatedVisibility(expanded) {
+            MotionVisibility(expanded) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
                         view.diff != null -> DiffView(view.diff)
+                        view.details != null -> Text(
+                            view.details,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         view.command != null -> {
                             Label(stringResource(R.string.chat_tool_command))
                             MonoBlock(view.command)
@@ -150,7 +159,7 @@ private fun StatusBadge(status: ToolStatus) {
     when (status) {
         ToolStatus.PREPARING, ToolStatus.RUNNING ->
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-        ToolStatus.SUCCESS -> Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Color(0xFF3FB950))
+        ToolStatus.SUCCESS -> Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
         ToolStatus.FAILED -> Icon(Icons.Filled.Warning, stringResource(R.string.chat_tool_failed), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         ToolStatus.INTERRUPTED -> Icon(Icons.Filled.Warning, stringResource(R.string.chat_tool_interrupted), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -168,7 +177,7 @@ fun MonoBlock(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(14.dp))
             .heightIn(max = 240.dp)
             .verticalScroll(rememberScrollState()),
     ) {
@@ -189,5 +198,6 @@ private fun kindIcon(kind: ToolKind): ImageVector = when (kind) {
     ToolKind.EDIT -> Icons.Filled.Edit
     ToolKind.SHELL -> Icons.Filled.Build
     ToolKind.SEARCH -> Icons.Filled.Search
+    ToolKind.QUESTION -> Icons.Filled.Info
     ToolKind.OTHER -> Icons.Filled.Build
 }

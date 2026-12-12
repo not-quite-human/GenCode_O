@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_git">Git</string>
+    <string name="git_title">Git</string>
+    <string name="git_refresh">Yenile</string>
+    <string name="git_not_connected">Sunucuya bağlı değilsin. Git işlemleri için sunucuya bağlan.</string>
+    <string name="git_repo">Depo klasörü (sunucuda)</string>
+    <string name="git_change_dir">Değiştir</string>
+    <string name="git_pick_dir_hint">Başlamak için sunucudaki depo klasörünü seç (\"Değiştir\").</string>
+    <string name="git_tracking">Uzak dal: %1$s</string>
+    <string name="git_no_upstream">Uzak dal yok; ilk push origin\'e gönderir ve izlemeyi kurar.</string>
+    <string name="git_pull">Pull</string>
+    <string name="git_push">Push</string>
+    <string name="git_branches">Dallar</string>
+    <string name="git_changes">Değişen dosyalar (%1$d)</string>
+    <string name="git_select_all">Tümünü seç</string>
+    <string name="git_select_none">Hiçbirini seçme</string>
+    <string name="git_message">Commit mesajı</string>
+    <string name="git_commit_n">Commit et (%1$d dosya)</string>
+    <string name="git_clean">Çalışma ağacı temiz: değişen dosya yok.</string>
+    <string name="git_output">Git çıktısı</string>
+    <string name="git_diff_empty">Gösterilecek fark yok (yeni, izlenmeyen dosya olabilir).</string>
+    <string name="git_dir_title">Depo klasörü</string>
+    <string name="git_dir_body">Sunucunun Linux ortamındaki (Ubuntu) mutlak yol, ör. /root/proje. Aşağıdakiler OpenCode oturumlarının klasörleri.</string>
+    <string name="git_dir_open">Aç</string>
+    <string name="git_push_confirm_title">Push yapılsın mı?</string>
+    <string name="git_push_confirm_body">%2$s dalındaki %1$d commit %3$s uzak dalına gönderilecek.</string>
+    <string name="git_push_confirm_body_unknown">%1$s dalı %2$s uzak dalına gönderilecek.</string>
+    <string name="git_new_branch">Yeni dal adı</string>
+    <string name="git_create">Oluştur</string>
+    <string name="git_local_branches">Yerel dallar</string>
+    <string name="git_remote_branches">Uzak dallar</string>
+    <string name="git_current">Geçerli</string>
+</resources>

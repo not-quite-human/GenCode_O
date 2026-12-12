@@ -72,4 +72,25 @@ class PairedServerRepositoryTest {
         other.load()
         assertTrue(other.state.value.servers.isEmpty())
     }
+
+    @Test fun editChangesNameAndKindAndRepairKeepsKind() = runBlocking {
+        val r = repo(MemoryStorage())
+        val a = r.upsert(payload("A", "100.64.0.1"))
+        assertEquals(DeviceKind.ANDROID, a.kind)
+        r.edit(a.id, "  Masaüstü  ", DeviceKind.COMPUTER)
+        assertEquals("Masaüstü", r.state.value.servers.single().name)
+        assertEquals(DeviceKind.COMPUTER, r.state.value.servers.single().kind)
+        // Boş ad yok sayılır.
+        r.edit(a.id, " ", DeviceKind.COMPUTER)
+        assertEquals("Masaüstü", r.state.value.servers.single().name)
+        // Yeniden eşleşme (tür verilmeden) türü korur.
+        r.upsert(PairingPayload(name = "Masaüstü", hosts = listOf("100.64.0.1"), port = 8080, token = "new"))
+        assertEquals(DeviceKind.COMPUTER, r.state.value.servers.single().kind)
+    }
+
+    @Test fun oldSavedStateWithoutKindDefaultsToAndroid() {
+        val json = """{"servers":[{"id":"x","name":"T","hosts":["1.2.3.4"],"port":8080,"token":"t","pairedAtMillis":1}],"activeId":"x"}"""
+        val st = com.gencode.app.core.api.GenCodeJson.instance.decodeFromString(PairedState.serializer(), json)
+        assertEquals(DeviceKind.ANDROID, st.active!!.kind)
+    }
 }

@@ -4,8 +4,8 @@ Bu projedeki bazı dosyalar aşağıdaki Apache License 2.0 kapsamındaki projel
 uyarlanmıştır. Uyarlanan dosyalarda özgün telif başlığı ve kaynak yorumu korunmuştur.
 
 1) android/compose-samples — Jetchat  (Copyright The Android Open Source Project, Apache-2.0)
-   - app/src/main/java/com/gencode/app/ui/theme/Color.kt   (Jetchat theme/Color.kt)
-   - app/src/main/java/com/gencode/app/ui/theme/Theme.kt   (Jetchat theme/Themes.kt)
+   - (Eskiden ui/theme/Color.kt ve Theme.kt Jetchat'ten uyarlanmıştı; AMOLED tasarımıyla birlikte
+     bu dosyalar baştan yazıldı ve Jetchat kodu içermez. Bkz. docs/TASARIM_PLANI.md.)
    - gradle/libs.versions.toml: AGP, Kotlin, Compose BOM, Navigation, Coroutines, Serialization,
      OkHttp ve SDK sürümleri
    - app/build.gradle.kts: yapı (compose + serialization eklentileri, JDK 17, packaging excludes)
@@ -14,6 +14,11 @@ uyarlanmıştır. Uyarlanan dosyalarda özgün telif başlığı ve kaynak yorum
 2) android/nowinandroid  (Copyright The Android Open Source Project, Apache-2.0)
    - gradle/wrapper/*: Gradle 9.7.1 wrapper
    - gradle/libs.versions.toml: [versions]/[libraries]/[plugins] düzeni
+
+3) chrisbanes/haze  (Copyright Christopher Banes and the Haze project contributors, Apache-2.0)
+   - Kütüphane olarak Gradle ile Maven Central'dan çekilir (dev.chrisbanes.haze:haze, haze-blur).
+   - app/src/main/java/com/gencode/app/ui/components/Glass.kt: hazeSource/hazeBlur kullanımı ve
+     HazeBlurStyle (bulanıklık + ton) kurgusu Haze README'si ve HazeMaterials ön ayarlarından uyarlanmıştır.
 
 Lisans metni: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -52,3 +57,15 @@ KUMANDA / Dosyalar ekranı (client/files/):
   yalnızca FİKİR referansı olarak incelendi; kod kopyalanmadı. Liste/seçim kalıpları android/compose-samples (Apache-2.0)
   yaklaşımını izler.
 - FileIcons.kt: klasör/dosya/kes/kopyala/yapıştır vb. simge yol verileri Material Symbols/Icons (Apache-2.0) 24dp simgelerindendir.
+
+KUMANDA / Modeller ekranı ve SUNUCU / sağlayıcı geçişi (client/models/, server/models/):
+- Sürükle-bırak sıralama: Calvin-LL/Reorderable (github.com/Calvin-LL/Reorderable, `sh.calvin.reorderable:reorderable`)
+  — Apache License 2.0. Kütüphane Gradle ile Maven'dan çekilir; kodu kopyalanmadı, README'deki LazyColumn kullanım
+  örneği (rememberReorderableLazyListState + ReorderableItem + draggableHandle) izlendi.
+- OpenCode model seçimi (`POST /api/session/{id}/model`, `GET /api/model`, `GET /api/provider`) ve hata biçimi
+  (`Session.StructuredError`: type/message/status/retryAfterMs) OpenCode deposundaki (MIT) `packages/protocol/openapi.json`
+  dosyasından; hata türleri (`provider.rate-limit`, `provider.quota`, `provider.free-limit` ...) ve yeniden deneme
+  kuralları `packages/core/src/session/to-session-error.ts` ve `packages/core/src/model-retry.ts` dosyalarından OKUNARAK
+  alınmıştır; OpenCode kodu kopyalanmamıştır. Sağlayıcı/model yapılandırması için resmi dokümanın `providers`, `models`
+  ve `config` bölümleri esas alınmıştır.
+

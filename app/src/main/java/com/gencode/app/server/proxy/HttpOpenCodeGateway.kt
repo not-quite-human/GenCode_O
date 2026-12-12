@@ -1,14 +1,20 @@
 package com.gencode.app.server.proxy
 
+import com.gencode.app.core.api.AvailableModel
 import com.gencode.app.core.api.CreateSessionRequest
 import com.gencode.app.core.api.GenCodeEvent
 import com.gencode.app.core.api.GenCodeJson
 import com.gencode.app.core.api.ModelRef
 import com.gencode.app.core.api.PermissionDecision
+import com.gencode.app.core.api.ProviderInfo
 import com.gencode.app.core.api.PromptDelivery
 import com.gencode.app.core.api.PromptRequest
 import com.gencode.app.core.api.PromptResponse
+import com.gencode.app.core.api.FileChange
+import com.gencode.app.core.api.SessionHistoryResponse
 import com.gencode.app.core.api.SessionInfo
+import com.gencode.app.core.api.SessionUsage
+import com.gencode.app.core.api.TokenUsage
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.accept
@@ -45,10 +51,20 @@ import kotlinx.serialization.json.put
  * | createSession     | `POST /api/session`                                        |
  * | prompt (model)    | `POST /api/session/{id}/model` → 204                       |
  * | prompt            | `POST /api/session/{id}/prompt` (ajanı başlatır, kuyruğa alınca döner) |
+ * | sessionHistory    | `GET  /api/session/{id}/message?limit&order=desc`          |
+ * | sessionDiff       | `GET  /api/session/{id}/diff?from&to&context`              |
+ * | sessionUsage      | `GET  /api/session/{id}` + `GET /api/experimental/session/{id}/context/usage` |
  * | abort             | `POST /api/session/{id}/interrupt` → `{interrupted}`       |
  * | replyPermission   | `POST /api/session/{id}/permission/{requestID}/reply`      |
  * | pending izinler   | `GET  /api/permission/request`                             |
+ * | replyForm         | `POST /api/session/{id}/form/{formID}/reply` `{answer}`     |
+ * | cancelForm        | `DELETE /api/session/{id}/form/{formID}`                   |
+ * | bekleyen sorular  | `GET  /api/form`                                           |
+ * | saveApiKey        | `POST /api/credential` `{integrationID, value:{type:key}}` |
+ * | listModels        | `GET  /api/model` + `GET /api/provider` (sağlayıcı adları)  |
  */
+private const val DIFF_CONTEXT_LINES = 3
+
 class HttpOpenCodeGateway(
     private val client: HttpClient,
     private val endpoint: OpenCodeEndpoint,
@@ -92,6 +108,69 @@ class HttpOpenCodeGateway(
         return PromptResponse(sessionId = sessionId, messageId = messageId)
     }
 
+    override suspend fun sessionHistory(sessionId: String, limit: Int): SessionHistoryResponse {
+        val root = call(
+            HttpMethod.Get, "/api/session/${seg(sessionId)}/message",
+            query = listOf("limit" to limit.toString(), "order" to "desc"),
+        ) as? JsonObject
+        val data = root?.get("data") as? JsonArray
+            ?: throw OpenCodeProtocolException("Mesaj listesi beklenen biçimde değil")
+        // order=desc: ilk sayfa en yeni mesajlardır; `cursor.next` daha eskilerin olduğunu söyler.
+        val hasMore = root.obj("cursor")?.str("next") != null
+        return SessionHistoryResponse(sessionId, OpenCodeHistory.entries(sessionId, data), hasMore)
+    }
+
+    override suspend fun sessionDiff(sessionId: String, wholeSession: Boolean): List<FileChange> {
+        val sid = seg(sessionId)
+        val query = mutableListOf("context" to DIFF_CONTEXT_LINES.toString())
+        if (wholeSession) {
+            // Oturumun ilk ve son yönergesi arasındaki tüm turlar.
+            val first = firstUserMessageId(sid, "asc") ?: return emptyList()
+            val last = firstUserMessageId(sid, "desc") ?: first
+            query += "from" to first
+            if (last != first) query += "to" to last
+        }
+        val data = envelopeData(call(HttpMethod.Get, "/api/session/$sid/diff", query)) as? JsonArray
+            ?: throw OpenCodeProtocolException("Değişiklik listesi beklenen biçimde değil")
+        return data.mapNotNull { (it as? JsonObject)?.let(OpenCodeMapper::fileChange) }
+    }
+
+    /** [order] `asc`: oturumun ilk, `desc`: son kullanıcı yönergesinin kimliği. */
+    private suspend fun firstUserMessageId(sid: String, order: String): String? {
+        val data = envelopeData(
+            call(HttpMethod.Get, "/api/session/$sid/message", listOf("type" to "user", "order" to order, "limit" to "1")),
+        ) as? JsonArray
+        return (data?.firstOrNull() as? JsonObject)?.str("id")
+    }
+
+    override suspend fun sessionUsage(sessionId: String): SessionUsage {
+        val sid = seg(sessionId)
+        val info = envelopeData(call(HttpMethod.Get, "/api/session/$sid")) as? JsonObject
+            ?: throw OpenCodeProtocolException("Oturum bilgisi beklenen biçimde değil")
+        // Bağlam penceresi deneysel bir uçtan gelir: yoksa / değişirse yalnızca maliyet ve token'lar gösterilir.
+        val window = try {
+            (envelopeData(call(HttpMethod.Get, "/api/experimental/session/$sid/context/usage")) as? JsonObject)?.obj("window")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: OpenCodeHttpException) {
+            null
+        } catch (_: OpenCodeProtocolException) {
+            null
+        }
+        return SessionUsage(
+            sessionId = sessionId,
+            contextTokens = window?.long("measured"),
+            contextLimit = window?.long("limit")?.takeIf { it > 0 },
+            cost = info.double("cost"),
+            tokens = info.obj("tokens")?.let(OpenCodeMapper::tokens),
+            model = window?.obj("model")?.let(OpenCodeMapper::modelRef) ?: info.obj("model")?.let(OpenCodeMapper::modelRef),
+        )
+    }
+
+    override suspend fun deleteSession(sessionId: String) {
+        call(HttpMethod.Delete, "/api/session/${seg(sessionId)}")
+    }
+
     override suspend fun abort(sessionId: String): Boolean {
         val result = call(HttpMethod.Post, "/api/session/${seg(sessionId)}/interrupt") as? JsonObject
         return (result?.get("interrupted") as? JsonPrimitive)?.booleanOrNull ?: false
@@ -113,6 +192,77 @@ class HttpOpenCodeGateway(
     override suspend fun listPendingPermissions(): List<GenCodeEvent.PermissionAsked> {
         val data = envelopeData(call(HttpMethod.Get, "/api/permission/request")) as? JsonArray ?: return emptyList()
         return data.mapNotNull { (it as? JsonObject)?.let(OpenCodeMapper::pendingPermission) }
+    }
+
+    override suspend fun replyForm(sessionId: String, formId: String, answer: JsonObject) {
+        call(
+            HttpMethod.Post,
+            "/api/session/${seg(sessionId)}/form/${seg(formId)}/reply",
+            body = buildJsonObject { put("answer", answer) },
+        )
+    }
+
+    override suspend fun cancelForm(sessionId: String, formId: String) {
+        call(HttpMethod.Delete, "/api/session/${seg(sessionId)}/form/${seg(formId)}")
+    }
+
+    override suspend fun listPendingForms(): List<GenCodeEvent.FormAsked> {
+        val data = envelopeData(call(HttpMethod.Get, "/api/form")) as? JsonArray ?: return emptyList()
+        return data.mapNotNull { (it as? JsonObject)?.let(OpenCodeForms::asked) }
+    }
+
+    override suspend fun listProviders(): List<ProviderInfo> {
+        val data = envelopeData(call(HttpMethod.Get, "/api/provider")) as? JsonArray
+            ?: throw OpenCodeProtocolException("Sağlayıcı listesi beklenen biçimde değil")
+        return data.mapNotNull { (it as? JsonObject)?.let(OpenCodeMapper::provider) }
+            .distinctBy { it.id }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    override suspend fun saveApiKey(providerId: String, apiKey: String, label: String?): String {
+        // Kimlik bilgisi entegrasyona bağlıdır; çoğu sağlayıcıda kimlikler aynıdır, değilse sağlayıcı kaydından bul.
+        val integrationId = try {
+            (envelopeData(call(HttpMethod.Get, "/api/provider")) as? JsonArray)
+                ?.mapNotNull { it as? JsonObject }
+                ?.firstOrNull { it.str("id") == providerId }
+                ?.str("integrationID")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: OpenCodeException) {
+            null
+        } ?: providerId
+        call(
+            HttpMethod.Post,
+            "/api/credential",
+            body = buildJsonObject {
+                put("integrationID", integrationId)
+                label?.let { put("label", it) }
+                put("value", buildJsonObject {
+                    put("type", "key")
+                    put("key", apiKey)
+                })
+                put("activate", true)
+            },
+        )
+        return integrationId
+    }
+
+    override suspend fun listModels(): List<AvailableModel> {
+        val models = envelopeData(call(HttpMethod.Get, "/api/model")) as? JsonArray
+            ?: throw OpenCodeProtocolException("Model listesi beklenen biçimde değil")
+        // Sağlayıcı adları yalnızca görünüm içindir: alınamazsa kimlikle yetin.
+        val providerNames = try {
+            (envelopeData(call(HttpMethod.Get, "/api/provider")) as? JsonArray)
+                ?.mapNotNull { it as? JsonObject }
+                ?.mapNotNull { p -> p.str("id")?.let { id -> id to (p.str("name") ?: id) } }
+                ?.toMap()
+                .orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: OpenCodeException) {
+            emptyMap()
+        }
+        return models.mapNotNull { (it as? JsonObject)?.let { o -> OpenCodeMapper.availableModel(o, providerNames) } }
     }
 
     // ---- iç yardımcılar ------------------------------------------------------------------------
@@ -189,8 +339,18 @@ internal object OpenCodeMapper {
             createdAt = time?.long("created") ?: 0,
             updatedAt = time?.long("updated") ?: 0,
             cost = o.double("cost"),
+            tokens = o.obj("tokens")?.let(::tokens),
         )
     }
+
+    /** `TokenUsage.Info` ({input, output, reasoning, cache:{read, write}}) → [TokenUsage]. */
+    fun tokens(o: JsonObject): TokenUsage = TokenUsage(
+        input = o.long("input") ?: 0,
+        output = o.long("output") ?: 0,
+        reasoning = o.long("reasoning") ?: 0,
+        cacheRead = o.obj("cache")?.long("read") ?: 0,
+        cacheWrite = o.obj("cache")?.long("write") ?: 0,
+    )
 
     /** `Model.Ref` ({id, providerID, variant}) → [ModelRef]. */
     fun modelRef(o: JsonObject): ModelRef? {
@@ -204,6 +364,37 @@ internal object OpenCodeMapper {
         put("id", m.modelId)
         put("providerID", m.providerId)
         m.variant?.let { put("variant", it) }
+    }
+
+    /** `FileDiff.Info` → [FileChange]. Çok büyük yamalar mobil için kısaltılır. */
+    fun fileChange(o: JsonObject): FileChange? {
+        val file = o.str("file") ?: return null
+        val patch = o.str("patch") ?: ""
+        val tooLong = patch.length > MAX_PATCH_CHARS
+        return FileChange(
+            path = file,
+            status = o.str("status") ?: "modified",
+            additions = o.int("additions") ?: 0,
+            deletions = o.int("deletions") ?: 0,
+            patch = if (tooLong) patch.take(MAX_PATCH_CHARS) else patch,
+            truncated = tooLong || (o["more"] as? JsonPrimitive)?.booleanOrNull == true,
+        )
+    }
+
+    const val MAX_PATCH_CHARS = 200_000
+
+    /** `Provider.Info` → [ProviderInfo]. */
+    fun provider(o: JsonObject): ProviderInfo? {
+        val id = o.str("id") ?: return null
+        return ProviderInfo(id, o.str("name") ?: id)
+    }
+
+    /** `Model.Info` → [AvailableModel]. Devre dışı (`enabled: false`) modeller atlanır. */
+    fun availableModel(o: JsonObject, providerNames: Map<String, String>): AvailableModel? {
+        val id = o.str("id") ?: return null
+        val provider = o.str("providerID") ?: return null
+        if ((o["enabled"] as? JsonPrimitive)?.booleanOrNull == false) return null
+        return AvailableModel(providerId = provider, modelId = id, name = o.str("name"), providerName = providerNames[provider])
     }
 
     /** `Permission.Request` → bekleyen izin olayı. */

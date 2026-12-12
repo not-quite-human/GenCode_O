@@ -120,4 +120,11 @@ class FileLogicTest {
         assertNull(OpenCodePaths.toOpenCodePath("/storage/emulated/0/Download"))
         assertNull(OpenCodePaths.toOpenCodePath("/storage/emulated/0/GenCodeEvil"))
     }
+
+    @Test fun searchLocationIsRelativeToSearchStart() {
+        assertEquals("./", FileLogic.searchLocation("/r/a.txt", "/r"))
+        assertEquals("./x/y/", FileLogic.searchLocation("/r/x/y/a.txt", "/r/"))
+        assertEquals("/r/x", FileLogic.searchLocation("/r/x/a.txt", ""))
+        assertEquals("/other", FileLogic.searchLocation("/other/a.txt", "/r"))
+    }
 }

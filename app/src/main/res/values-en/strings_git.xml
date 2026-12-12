@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_git">Git</string>
+    <string name="git_title">Git</string>
+    <string name="git_refresh">Refresh</string>
+    <string name="git_not_connected">Not connected to a server. Connect to use Git.</string>
+    <string name="git_repo">Repository folder (on the server)</string>
+    <string name="git_change_dir">Change</string>
+    <string name="git_pick_dir_hint">Pick the repository folder on the server to start (\"Change\").</string>
+    <string name="git_tracking">Upstream: %1$s</string>
+    <string name="git_no_upstream">No upstream; the first push goes to origin and sets tracking.</string>
+    <string name="git_pull">Pull</string>
+    <string name="git_push">Push</string>
+    <string name="git_branches">Branches</string>
+    <string name="git_changes">Changed files (%1$d)</string>
+    <string name="git_select_all">Select all</string>
+    <string name="git_select_none">Select none</string>
+    <string name="git_message">Commit message</string>
+    <string name="git_commit_n">Commit (%1$d files)</string>
+    <string name="git_clean">Working tree clean: no changed files.</string>
+    <string name="git_output">Git output</string>
+    <string name="git_diff_empty">No diff to show (it may be a new, untracked file).</string>
+    <string name="git_dir_title">Repository folder</string>
+    <string name="git_dir_body">Absolute path in the server\'s Linux (Ubuntu) environment, e.g. /root/project. Suggestions are folders of OpenCode sessions.</string>
+    <string name="git_dir_open">Open</string>
+    <string name="git_push_confirm_title">Push now?</string>
+    <string name="git_push_confirm_body">%1$d commits on %2$s will be sent to %3$s.</string>
+    <string name="git_push_confirm_body_unknown">Branch %1$s will be pushed to %2$s.</string>
+    <string name="git_new_branch">New branch name</string>
+    <string name="git_create">Create</string>
+    <string name="git_local_branches">Local branches</string>
+    <string name="git_remote_branches">Remote branches</string>
+    <string name="git_current">Current</string>
+</resources>

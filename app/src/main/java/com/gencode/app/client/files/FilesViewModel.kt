@@ -33,6 +33,7 @@ import com.gencode.app.core.api.TrashResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +102,15 @@ data class FilesUiState(
     val sort: SortOrder = SortOrder(),
     val searchOpen: Boolean = false,
     val query: String = "",
+    /**
+     * Arama kutusu doluyken bulunduğun klasörün TÜM alt klasörlerinden gelen sonuçlar (sunucuda aranır).
+     * null: henüz sonuç yok ya da arama yapılamadı; o zaman yalnızca bu klasördeki öğeler süzülür.
+     */
+    val searchResults: List<FileEntry>? = null,
+    /** Alt klasörlerde arama sürüyor. */
+    val searching: Boolean = false,
+    /** Sonuç sınırına ulaşıldı; liste eksik olabilir. */
+    val searchTruncated: Boolean = false,
     /** Seçili öğelerin yolları (klasör listesinde ya da çöpte). */
     val selected: Set<String> = emptySet(),
     val clipboard: Clipboard? = null,
@@ -110,6 +120,14 @@ data class FilesUiState(
     val preview: Preview? = null,
 ) {
     val selecting: Boolean get() = selected.isNotEmpty()
+
+    /** Arama yazılıysa tüm alt klasörlerdeki sonuçlar (geldiyse), değilse bu klasörün öğeleri. */
+    val browseSource: List<FileEntry>
+        get() = if (query.isNotBlank()) searchResults ?: entries else entries
+
+    /** Seçim/pano işlemleri için bilinen tüm öğeler (bu klasör + arama sonuçları). */
+    val knownEntries: List<FileEntry>
+        get() = if (searchResults == null) entries else (entries + searchResults).distinctBy { it.path }
 
     /** Geri tuşu bu ekranda bir şey yapabilir mi? */
     val canGoBack: Boolean get() = selecting || searchOpen || mode == FilesMode.TRASH || path.isNotEmpty()
@@ -138,6 +156,7 @@ class FilesViewModel(
     val messages: Flow<FilesMessage> = _messages.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var searchJob: Job? = null
     private var previewJob: Job? = null
 
     init {
@@ -185,8 +204,10 @@ class FilesViewModel(
             it.copy(
                 mode = FilesMode.BROWSE, path = path, entries = emptyList(), selected = emptySet(),
                 query = "", searchOpen = false, error = null,
+                searchResults = null, searching = false, searchTruncated = false,
             )
         }
+        searchJob?.cancel()
         reload()
     }
 
@@ -226,11 +247,13 @@ class FilesViewModel(
                             path = r.path,
                             entries = visible,
                             rootPaths = if (path.isEmpty()) r.entries.map { it.path } else s.rootPaths,
-                            selected = s.selected.intersect(visible.mapTo(HashSet()) { it.path }),
+                            selected = s.selected.intersect(visible.mapTo(HashSet()) { it.path } + s.searchResults.orEmpty().map { it.path }),
                             loading = false,
                         )
                     }
                 }
+                // Bir işlemden (taşı, sil, yeniden adlandır…) sonra arama sonuçları da tazelensin.
+                if (_ui.value.query.isNotBlank()) search(debounce = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -261,9 +284,56 @@ class FilesViewModel(
 
     fun sortBy(key: SortKey) = _ui.update { it.copy(sort = it.sort.tapped(key)) }
 
-    fun setSearchOpen(open: Boolean) = _ui.update { it.copy(searchOpen = open, query = if (open) it.query else "") }
+    fun setSearchOpen(open: Boolean) {
+        if (!open) searchJob?.cancel()
+        _ui.update {
+            if (open) it.copy(searchOpen = true)
+            else it.copy(searchOpen = false, query = "", searchResults = null, searching = false, searchTruncated = false)
+        }
+    }
 
-    fun setQuery(q: String) = _ui.update { it.copy(query = q) }
+    fun setQuery(q: String) {
+        _ui.update { it.copy(query = q) }
+        search(debounce = true)
+    }
+
+    /**
+     * Arama kutusundaki metni bulunduğun klasörün TÜM alt klasörlerinde (en üstteysen tüm köklerde) sunucuda arar.
+     * Yazarken her harfte istek gitmesin diye kısa bir bekleme vardır. Sunucu aramayı yapamazsa yalnızca bu
+     * klasördeki öğeler süzülerek gösterilir.
+     */
+    private fun search(debounce: Boolean) {
+        searchJob?.cancel()
+        val s = _ui.value
+        val query = s.query.trim()
+        if (query.isEmpty() || s.mode != FilesMode.BROWSE) {
+            _ui.update { it.copy(searchResults = null, searching = false, searchTruncated = false) }
+            return
+        }
+        val path = s.path
+        _ui.update { it.copy(searching = true) }
+        searchJob = viewModelScope.launch {
+            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            try {
+                val r = api.search(endpointOrThrow(), path, query)
+                _ui.update { cur ->
+                    if (cur.path != path || cur.query.trim() != query || cur.mode != FilesMode.BROWSE) cur
+                    else cur.copy(
+                        searchResults = r.entries.filterNot { e -> FileLogic.isInternalName(e.name) },
+                        searching = false,
+                        searchTruncated = r.truncated,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: ApiException) {
+                _ui.update { cur ->
+                    if (cur.path != path || cur.query.trim() != query) cur
+                    else cur.copy(searchResults = null, searching = false, searchTruncated = false)
+                }
+            }
+        }
+    }
 
     // ---- Seçim -------------------------------------------------------------------------------------
 
@@ -276,11 +346,11 @@ class FilesViewModel(
     /** Görünen (aramaya uyan) tüm öğeleri seçer. */
     fun selectAll() = _ui.update { s ->
         val paths = if (s.mode == FilesMode.TRASH) s.trash.map { it.entry.path }
-        else FileLogic.arrange(s.entries, s.sort, s.query).map { it.path }
+        else FileLogic.arrange(s.browseSource, s.sort, s.query).map { it.path }
         s.copy(selected = paths.toSet())
     }
 
-    private fun selectedEntries(): List<FileEntry> = _ui.value.let { s -> s.entries.filter { it.path in s.selected } }
+    private fun selectedEntries(): List<FileEntry> = _ui.value.let { s -> s.knownEntries.filter { it.path in s.selected } }
 
     // ---- Pano: kes / kopyala / yapıştır ---------------------------------------------------------------
 
@@ -434,8 +504,12 @@ class FilesViewModel(
 
     fun openTrash() {
         loadJob?.cancel()
+        searchJob?.cancel()
         _ui.update {
-            it.copy(mode = FilesMode.TRASH, selected = emptySet(), trash = emptyList(), searchOpen = false, query = "", error = null)
+            it.copy(
+                mode = FilesMode.TRASH, selected = emptySet(), trash = emptyList(), searchOpen = false, query = "", error = null,
+                searchResults = null, searching = false, searchTruncated = false,
+            )
         }
         loadTrash()
     }
@@ -735,6 +809,7 @@ class FilesViewModel(
 
     companion object {
         private const val TEXT_PREVIEW_BYTES = 256 * 1024
+        private const val SEARCH_DEBOUNCE_MS = 300L
         private const val SNIFF_MAX_BYTES = 512 * 1024L
         private const val IMAGE_PREVIEW_MAX_BYTES = 20 * 1024 * 1024
         private const val IMAGE_PREVIEW_MAX_DIM = 2048

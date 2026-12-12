@@ -1,63 +1,96 @@
-/*
- * Copyright 2020 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-// Kaynak: android/compose-samples, Jetchat/app/.../theme/Color.kt (Apache-2.0).
-// GenCode için paket adı değiştirildi; kullanılmayan tonlar çıkarıldı.
 package com.gencode.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Blue10 = Color(0xFF000F5E)
-val Blue20 = Color(0xFF001E92)
-val Blue30 = Color(0xFF002ECC)
-val Blue40 = Color(0xFF1546F6)
-val Blue80 = Color(0xFFB8C3FF)
-val Blue90 = Color(0xFFDDE1FF)
+/*
+ * GenCode AMOLED paleti (bkz. docs/TASARIM_PLANI.md §2).
+ * Zemin saf siyah; yükseklik gölgeyle değil nötr gri tonlarla anlatılır.
+ * Jetchat'ten gelen eski mavi/sarı tonlar kaldırıldı.
+ */
 
-val DarkBlue10 = Color(0xFF00036B)
-val DarkBlue20 = Color(0xFF000BA6)
-val DarkBlue30 = Color(0xFF1026D3)
-val DarkBlue40 = Color(0xFF3648EA)
-val DarkBlue80 = Color(0xFFBBC2FF)
-val DarkBlue90 = Color(0xFFDEE0FF)
+// Zemin ve yüzey kademeleri
+val AmoledBlack = Color(0xFF000000)
+val Surface0 = Color(0xFF050506)
+val Surface1 = Color(0xFF0B0B0D)
+val Surface2 = Color(0xFF111114)
+val Surface3 = Color(0xFF18181C)
+val Surface4 = Color(0xFF202025)
+val Surface5 = Color(0xFF26262B)
 
-val Yellow10 = Color(0xFF261900)
-val Yellow20 = Color(0xFF402D00)
-val Yellow30 = Color(0xFF5C4200)
-val Yellow40 = Color(0xFF7A5900)
-val Yellow80 = Color(0xFFFABD1B)
-val Yellow90 = Color(0xFFFFDE9C)
+// Çizgiler
+val Hairline = Color(0xFF1F1F24)
+val Outline = Color(0xFF3A3A42)
 
-val Red10 = Color(0xFF410001)
-val Red20 = Color(0xFF680003)
-val Red30 = Color(0xFF930006)
-val Red40 = Color(0xFFBA1B1B)
-val Red80 = Color(0xFFFFB4A9)
-val Red90 = Color(0xFFFFDAD4)
+// Metin
+val TextPrimary = Color(0xFFF2F2F5)
+val TextSecondary = Color(0xFF9A9AA5)
 
-val Grey10 = Color(0xFF191C1D)
-val Grey20 = Color(0xFF2D3132)
-val Grey80 = Color(0xFFC4C7C7)
-val Grey90 = Color(0xFFE0E3E3)
-val Grey95 = Color(0xFFEFF1F1)
-val Grey99 = Color(0xFFFBFDFD)
+// Tek renkli vurgu (birincil/ikincil): logoyla aynı beyaz-gri dil.
+val Chalk = Color(0xFFF2F2F5)
+val OnChalk = Color(0xFF000000)
+val ChalkContainer = Color(0xFF26262B)
+val OnChalkContainer = Color(0xFFF2F2F5)
+val ChalkDeep = Color(0xFF5A5A63)
+val Ash = Color(0xFFB4B4BC)
+val OnAsh = Color(0xFF000000)
+val AshContainer = Color(0xFF17171A)
+val OnAshContainer = Color(0xFFE6E6EA)
 
-val BlueGrey30 = Color(0xFF45464F)
-val BlueGrey50 = Color(0xFF767680)
-val BlueGrey60 = Color(0xFF90909A)
-val BlueGrey80 = Color(0xFFC6C5D0)
-val BlueGrey90 = Color(0xFFE2E1EC)
-val BlueGrey95 = Color(0xFFEAE9FC)
+// Eski renkli vurgular: yalnızca anlam taşıyan yerlerde (diff ekleme rengi gibi) kullanılır.
+// Vurgu: iris
+val Iris = Color(0xFF9D8CFF)
+val IrisDeep = Color(0xFF6E5CF0)
+val OnIris = Color(0xFF0A0420)
+val IrisContainer = Color(0xFF231C4D)
+val OnIrisContainer = Color(0xFFE4DEFF)
+
+// Vurgu: nane (ikincil / başarı)
+val Mint = Color(0xFF5EEAD4)
+val OnMint = Color(0xFF00201B)
+val MintContainer = Color(0xFF0E2E2A)
+val OnMintContainer = Color(0xFFC8FFF4)
+
+// Üçüncül: kehribar (uyarı, kota)
+val Amber = Color(0xFFFFC56B)
+val OnAmber = Color(0xFF2A1800)
+val AmberContainer = Color(0xFF33240A)
+val OnAmberContainer = Color(0xFFFFE6BF)
+
+// Hata
+val Rose = Color(0xFFFF6B81)
+val OnRose = Color(0xFF2B0008)
+val RoseContainer = Color(0xFF3A0D16)
+val OnRoseContainer = Color(0xFFFFD9DF)
+
+// ---- Açık tema ---------------------------------------------------------------------------------
+// Aynı tek renkli dil, ters çevrilmiş: beyaz zemin, yükseklik açık gri tonlarla, vurgu neredeyse siyah.
+val PaperWhite = Color(0xFFFFFFFF)
+val LightSurface0 = Color(0xFFFAFAFB)
+val LightSurface1 = Color(0xFFF5F5F7)
+val LightSurface2 = Color(0xFFEFEFF2)
+val LightSurface3 = Color(0xFFE8E8EC)
+val LightSurface4 = Color(0xFFE1E1E6)
+val LightSurface5 = Color(0xFFD9D9DF)
+val LightHairline = Color(0xFFE3E3E8)
+val LightOutline = Color(0xFFC4C4CC)
+val LightTextPrimary = Color(0xFF111114)
+val LightTextSecondary = Color(0xFF5E5E68)
+
+val Ink = Color(0xFF111114)
+val OnInk = Color(0xFFFFFFFF)
+val InkContainer = Color(0xFFE4E4E9)
+val OnInkContainer = Color(0xFF111114)
+val Graphite = Color(0xFF4A4A52)
+val OnGraphite = Color(0xFFFFFFFF)
+val GraphiteContainer = Color(0xFFEDEDF1)
+val OnGraphiteContainer = Color(0xFF1C1C21)
+
+val AmberDark = Color(0xFF9A5B00)
+val AmberLightContainer = Color(0xFFFFE9C7)
+val OnAmberLightContainer = Color(0xFF3A2400)
+val RoseDark = Color(0xFFC0264A)
+val RoseLightContainer = Color(0xFFFFE0E6)
+val OnRoseLightContainer = Color(0xFF410010)
+
+// Diff'te eklenen satır rengi açık zeminde okunabilsin diye koyulaştırılmış nane.
+val MintDark = Color(0xFF0F766E)

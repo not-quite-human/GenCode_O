@@ -68,6 +68,49 @@ class ProxyRoutesTest {
     }
 
     @Test
+    fun sessionHistoryIncludesPendingPromptsOfThatSession() = api {
+        gateway.history = { id, limit ->
+            com.gencode.app.core.api.SessionHistoryResponse(
+                id, listOf(com.gencode.app.core.api.HistoryEntry.User("msg_1", "merhaba limit=$limit")),
+            )
+        }
+        gateway.pendingForms = listOf(
+            com.gencode.app.core.api.GenCodeEvent.FormAsked("frm_1", "ses_1", "Soru"),
+            com.gencode.app.core.api.GenCodeEvent.FormAsked("frm_2", "ses_baska", "Başka"),
+        )
+        val r = client.get("/api/sessions/ses_1/messages?limit=20") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(HttpStatusCode.OK, r.status)
+        val body = com.gencode.app.core.api.GenCodeJson.instance.decodeFromString(
+            com.gencode.app.core.api.SessionHistoryResponse.serializer(), r.bodyAsText(),
+        )
+        assertEquals("ses_1", body.sessionId)
+        assertEquals(com.gencode.app.core.api.HistoryEntry.User("msg_1", "merhaba limit=20"), body.entries[0])
+        val form = (body.entries[1] as com.gencode.app.core.api.HistoryEntry.Event).event
+        assertEquals("frm_1", (form as com.gencode.app.core.api.GenCodeEvent.FormAsked).formId)
+        assertEquals(2, body.entries.size)
+    }
+
+    @Test
+    fun sessionHistoryRejectsBadLimit() = api {
+        val r = client.get("/api/sessions/ses_1/messages?limit=9999") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(HttpStatusCode.BadRequest, r.status)
+    }
+
+    @Test
+    fun sessionDiffDefaultsToWholeSession() = api {
+        var whole: Boolean? = null
+        gateway.diffs = { _, w -> whole = w; listOf(com.gencode.app.core.api.FileChange("a.kt", additions = 2)) }
+        val r = client.get("/api/sessions/ses_1/diff") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertEquals(true, whole)
+        assertTrue(r.bodyAsText().contains("\"scope\":\"session\""))
+        client.get("/api/sessions/ses_1/diff?scope=turn") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(false, whole)
+        val bad = client.get("/api/sessions/ses_1/diff?scope=x") { header(HttpHeaders.Authorization, "Bearer t") }
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+    }
+
+    @Test
     fun listSessionsRejectsBadLimit() = api {
         val r = client.get("/api/sessions?limit=0") { header(HttpHeaders.Authorization, "Bearer t") }
         assertEquals(HttpStatusCode.BadRequest, r.status)

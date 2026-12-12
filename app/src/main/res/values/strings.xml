@@ -5,9 +5,9 @@
     <string name="mode_select_title">Bu cihaz ne olacak?</string>
     <string name="mode_select_subtitle">Seçimin kaydedilir; istersen Ayarlar\'dan değiştirebilirsin.</string>
     <string name="mode_server">Sunucu</string>
-    <string name="mode_server_desc">Tablet. OpenCode\'u yönetir, API sunar, dosya işlemlerini yapar.</string>
+    <string name="mode_server_desc">Bu cihaz sunucu olur. OpenCode\'u yönetir, API sunar, dosya işlemlerini yapar.</string>
     <string name="mode_client">Kumanda</string>
-    <string name="mode_client_desc">Telefon. Tailscale üzerinden sunucuya bağlanır: Sohbet, Dosyalar, Modeller.</string>
+    <string name="mode_client_desc">Bu cihaz kumanda olur. Tailscale üzerinden sunucuya bağlanır: Sohbet, Dosyalar, Modeller.</string>
 
     <string name="server_title">Sunucu</string>
     <string name="server_placeholder">Sunucu modu — yakında.\nOpenCode yönetimi ve Ktor API burada olacak.</string>
@@ -17,12 +17,36 @@
     <string name="settings_title">Ayarlar</string>
     <string name="settings_mode_header">Cihaz modu</string>
     <string name="settings_mode_hint">Modu değiştirince uygulama seçtiğin moda geçer.</string>
+    <string name="settings_theme_header">Tema</string>
+    <string name="settings_theme_system">Sisteme göre</string>
+    <string name="settings_theme_system_desc">Cihazın koyu tema ayarını izler.</string>
+    <string name="settings_theme_light">Açık</string>
+    <string name="settings_theme_light_desc">Beyaz zemin, koyu yazı. Gün ışığında daha okunaklı.</string>
+    <string name="settings_theme_dark">Koyu</string>
+    <string name="settings_theme_dark_desc">Saf siyah AMOLED zemin. Pil dostu.</string>
+    <string name="settings_appearance_header">Görünüm</string>
+    <string name="settings_animations">Animasyonlar</string>
+    <string name="settings_animations_desc">Ekran geçişleri, aç/kapa ve dokunma dalgası. Kapalıyken arayüz anında tepki verir.</string>
+    <string name="settings_glass">Cam efekti</string>
+    <string name="settings_glass_desc">Üst/alt çubuklarda bulanık cam (Haze). Kapalıyken düz yüzey; eski cihazlarda pil dostu.</string>
+    <string name="settings_about_header">Hakkında</string>
+    <string name="settings_about_version">Sürüm %1$s</string>
+    <string name="settings_about_design">AMOLED tema · cam efektleri: chrisbanes/haze</string>
     <string name="action_settings">Ayarlar</string>
     <string name="action_back">Geri</string>
 
     <string name="setup_title">Termux kurulumu</string>
     <string name="setup_intro">GenCode, OpenCode\'u Termux içinde çalıştırır. Kurulumdan sonra Termux\'u hiç açman gerekmez; ama aşağıdaki adımlar bir kereye mahsus şart.</string>
-    <string name="setup_not_responding">Termux yanıt vermedi. Termux\'u bir kez açıp ilk kurulumun bittiğinden emin ol, sonra yeniden kontrol et. (%1$s)</string>
+    <string name="setup_status_checking">Kontrol ediliyor… Termux ilk açılışta 1 dakikaya kadar sürebilir.</string>
+    <string name="setup_status_termux_missing">Termux kurulu değil (1. adım).</string>
+    <string name="setup_status_permission">GenCode\'un Termux\'ta komut çalıştırma izni yok (4. adım).</string>
+    <string name="setup_status_external_apps">Termux dış uygulamaların komut çalıştırmasına izin vermiyor (2. adım). Komutu çalıştırdıktan sonra Termux\'u tamamen kapatıp aç.</string>
+    <string name="setup_status_not_responding">Termux yanıt vermedi. Termux\'u bir kez açıp ilk kurulumun bittiğinden emin ol, sonra yeniden kontrol et.</string>
+    <string name="setup_status_proot_missing">proot-distro kurulu değil (3. adımın ilk komutu).</string>
+    <string name="setup_status_distro_missing">Ubuntu container\'ı bulunamadı (3. adımın ikinci komutu).</string>
+    <string name="setup_status_opencode_missing">Ubuntu içinde OpenCode bulunamadı (3. adımın üçüncü komutu).</string>
+    <string name="setup_status_ready">Kurulum tamam. OpenCode başlatılıyor…</string>
+    <string name="setup_last_checked">Son kontrol: %1$s</string>
     <string name="setup_step1_title">1) Termux\'u F-Droid\'den kur</string>
     <string name="setup_step1_body">Google Play\'deki Termux eski ve desteklenmiyor. F-Droid (veya Termux\'un GitHub sürümleri) üzerinden kur, sonra Termux\'u bir kez açıp ilk kurulumun bitmesini bekle.</string>
     <string name="setup_open_fdroid">F-Droid sayfasını aç</string>
@@ -37,6 +61,7 @@
     <string name="setup_open_app_settings">Uygulama ayarları</string>
     <string name="setup_copy">Kopyala</string>
     <string name="setup_copied">Kopyalandı ✓</string>
+    <string name="setup_open_termux">Termux\'u aç</string>
     <string name="setup_recheck">Yeniden kontrol et</string>
     <string name="setup_checking">Kontrol ediliyor…</string>
 
@@ -119,7 +144,7 @@
 
     <!-- Eşleştirme (QR) -->
     <string name="pair_title">Eşleştirme</string>
-    <string name="pair_hint">Telefonda Kumanda modunu aç ve bu QR kodu okut. Kodun içinde erişim anahtarı vardır; kimseye gösterme.</string>
+    <string name="pair_hint">Kumanda cihazında Kumanda modunu aç ve bu QR kodu okut. Kodun içinde erişim anahtarı vardır; kimseye gösterme.</string>
     <string name="pair_show">Eşleştir</string>
     <string name="pair_hide">QR kodu gizle</string>
     <string name="pair_qr_desc">Eşleştirme QR kodu</string>
@@ -131,10 +156,10 @@
     <string name="pair_renew_body">Eski token hemen geçersiz olur. Tüm kumandalar yeniden eşleşmek zorunda kalır.</string>
     <string name="pair_renew_confirm">Yenile</string>
     <string name="pair_cancel">Vazgeç</string>
-    <string name="client_pair_title">Tabletteki QR kodu okut</string>
-    <string name="client_pair_body">Tablette Sunucu modunda \"Eşleştir\"e bas, çıkan QR kodu çerçeveye al.</string>
+    <string name="client_pair_title">Sunucudaki QR kodu okut</string>
+    <string name="client_pair_body">Sunucu cihazında Sunucu modunda \"Eşleştir\"e bas, çıkan QR kodu çerçeveye al.</string>
     <string name="client_scan">QR kodu okut</string>
-    <string name="client_scan_prompt">Tabletteki QR kodu çerçeveye al</string>
+    <string name="client_scan_prompt">Sunucudaki QR kodu çerçeveye al</string>
     <string name="client_manual_title">Elle giriş</string>
     <string name="client_manual_name">Cihaz adı (isteğe bağlı)</string>
     <string name="client_manual_host">IP adresi</string>
@@ -150,8 +175,8 @@
     <string name="pair_reason_host_format">adres geçersiz</string>
     <string name="pair_reason_port">port 1–65535 arasında olmalı</string>
     <string name="pair_reason_token">token boş ya da geçersiz</string>
-    <string name="client_servers_title">Kayıtlı tabletler</string>
-    <string name="client_add_server">Yeni tablet ekle</string>
+    <string name="client_servers_title">Kayıtlı sunucular</string>
+    <string name="client_add_server">Yeni sunucu ekle</string>
     <string name="client_connect">Bağlan</string>
     <string name="client_retry">Yeniden dene</string>
     <string name="client_rescan">Yeniden eşleştir</string>
@@ -159,6 +184,30 @@
     <string name="client_active_badge">Etkin</string>
     <string name="client_state_connecting">Bağlanıyor…</string>
     <string name="client_state_connected">Bağlandı: %1$s</string>
-    <string name="client_err_unreachable">Tablet kapalı olabilir veya Tailscale bağlı değil.</string>
-    <string name="client_err_token">Token geçersiz; tablette yenilenmiş olabilir. QR kodu yeniden okut.</string>
+    <string name="client_err_token">Token geçersiz; sunucuda yenilenmiş olabilir. QR kodu yeniden okut.</string>
+    <string name="setup_tailscale_title">5) Tailscale\'i kur</string>
+    <string name="setup_tailscale_body">Kumanda, sunucuya Tailscale ağı üzerinden bağlanır. Sunucuya ve kumandaya Tailscale\'i kur, ikisinde de aynı hesapla giriş yap ve bağlan.</string>
+    <string name="setup_tailscale_download">Tailscale\'i indir</string>
+    <string name="dash_tailscale_download">Tailscale\'i indir</string>
+    <string name="power_title">Sunucuyu uzaktan yönet</string>
+    <string name="power_state_running">OpenCode ve servisler çalışıyor</string>
+    <string name="power_state_stopped">OpenCode ve servisler durduruldu</string>
+    <string name="power_hint">Durdurunca sunucudaki OpenCode kapanır; API açık kalır, buradan tekrar başlatabilirsin. Tailscale\'e dokunulmaz.</string>
+    <string name="power_stop">OpenCode\'u durdur</string>
+    <string name="power_start">OpenCode\'u başlat</string>
+    <string name="client_err_no_network">Kumandanın internet bağlantısı yok.</string>
+    <string name="client_hint_no_network">Wi-Fi ya da mobil veriyi aç; bağlantı gelince kendiliğinden yeniden bağlanılır.</string>
+    <string name="client_err_phone_tailscale">Bu kumandada Tailscale kapalı.</string>
+    <string name="client_hint_phone_tailscale">Tailscale uygulamasını açıp bağlan. Sunucu başka bir ağdaysa (ör. sunucu evde, sen dışarıda) bağlantı yalnızca Tailscale üzerinden kurulabilir.</string>
+    <string name="client_err_tablet_unreachable">Sunucuya ulaşılamıyor.</string>
+    <string name="client_hint_tablet_unreachable">Sunucu cihaz uykuda ya da kapalı olabilir veya onda Tailscale kopmuş olabilir. Sunucuyu uyandır ve Tailscale\'in bağlı olduğuna bak. Kalıcı çözüm: sunucuda Tailscale, Termux ve GenCode için pil tasarrufunu \"Kısıtlama yok\" yap ve otomatik başlatmayı aç.</string>
+    <string name="client_err_server_down">Sunucu cihaz açık ama GenCode hizmeti çalışmıyor.</string>
+    <string name="client_hint_server_down">Sunucuda GenCode uygulamasını açıp sunucuyu başlat. Sunucu açılınca buradan kendiliğinden bağlanılır.</string>
+    <string name="client_state_reconnecting">Yeniden bağlanılıyor…</string>
+    <string name="client_retry_in">%1$d sn sonra yeniden denenecek</string>
+    <string name="power_state_crashed">OpenCode çalışmıyor (beklenmedik şekilde kapanmış)</string>
+    <string name="power_restart">OpenCode\'u yeniden başlat</string>
+    <string name="power_restart_short">Yeniden başlat</string>
+    <string name="power_down_banner">Sunucudaki OpenCode çalışmıyor.</string>
+    <string name="power_restarting">OpenCode yeniden başlatılıyor…</string>
 </resources>

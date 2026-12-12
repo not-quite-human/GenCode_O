@@ -6,11 +6,16 @@ import com.gencode.app.core.api.ApiPaths
 import com.gencode.app.core.api.CreateSessionRequest
 import com.gencode.app.core.api.GenCodeJson
 import com.gencode.app.core.api.ModelRef
+import com.gencode.app.core.api.FormReplyRequest
+import com.gencode.app.core.api.FormReplyResponse
 import com.gencode.app.core.api.PermissionDecision
 import com.gencode.app.core.api.PermissionReplyRequest
 import com.gencode.app.core.api.PermissionReplyResponse
 import com.gencode.app.core.api.PromptRequest
 import com.gencode.app.core.api.PromptResponse
+import com.gencode.app.core.api.DiffScope
+import com.gencode.app.core.api.SessionDiffResponse
+import com.gencode.app.core.api.SessionHistoryResponse
 import com.gencode.app.core.api.SessionInfo
 import com.gencode.app.core.api.SessionListResponse
 import java.io.IOException
@@ -19,6 +24,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
 import okhttp3.Callback
@@ -40,12 +46,12 @@ class ApiException(
 ) : IOException(userMessage, cause)
 
 /** GenCode REST API'sinin sohbetle ilgili uçları (Bearer token ile). */
-class ChatApi(baseClient: OkHttpClient = OkHttpClient()) {
+class ChatApi(baseClient: OkHttpClient = OkHttpClient(), callTimeoutSeconds: Long = 30) {
 
     private val client = baseClient.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(maxOf(20, callTimeoutSeconds), TimeUnit.SECONDS)
+        .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
         .build()
 
     private val json = GenCodeJson.instance
@@ -59,6 +65,34 @@ class ChatApi(baseClient: OkHttpClient = OkHttpClient()) {
 
     suspend fun prompt(ep: ChatEndpoint, sessionId: String, text: String, model: ModelRef? = null): PromptResponse =
         post(ep, ApiPaths.prompt(sessionId), PromptRequest.serializer(), PromptRequest(text = text, model = model), PromptResponse.serializer())
+
+    /** Oturumun geçmişi (OpenCode'da saklanan son [limit] mesaj + bekleyen soru/izinler). */
+    suspend fun history(ep: ChatEndpoint, sessionId: String, limit: Int = 200): SessionHistoryResponse =
+        get(ep, "${ApiPaths.messages(sessionId)}?limit=$limit", SessionHistoryResponse.serializer())
+
+    /** Yapay zekânın oturumda (ya da son turda) değiştirdiği dosyalar. */
+    suspend fun diff(ep: ChatEndpoint, sessionId: String, scope: DiffScope): SessionDiffResponse {
+        val q = if (scope == DiffScope.TURN) "turn" else "session"
+        return get(ep, "${ApiPaths.diff(sessionId)}?scope=$q", SessionDiffResponse.serializer())
+    }
+
+    /** Bağlam doluluğu, token ve maliyet. */
+    suspend fun usage(ep: ChatEndpoint, sessionId: String): com.gencode.app.core.api.SessionUsage =
+        get(ep, ApiPaths.usage(sessionId), com.gencode.app.core.api.SessionUsage.serializer())
+
+    suspend fun deleteSession(ep: ChatEndpoint, sessionId: String) {
+        val req = request(ep, "${ApiPaths.SESSIONS}/$sessionId").delete().build()
+        try {
+            client.newCall(req).awaitUse { response ->
+                val text = response.body.string()
+                if (!response.isSuccessful) throw toApiException(response, text)
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(null, "Sunucuya ulaşılamadı. Sunucu açık mı, Tailscale bağlı mı?", cause = e)
+        }
+    }
 
     /** @return false: çalışan bir iş yoktu. */
     suspend fun abort(ep: ChatEndpoint, sessionId: String): Boolean =
@@ -75,15 +109,48 @@ class ChatApi(baseClient: OkHttpClient = OkHttpClient()) {
         PermissionReplyResponse.serializer(),
     )
 
-    // ---- iç -------------------------------------------------------------------------------------
+    suspend fun replyForm(
+        ep: ChatEndpoint,
+        sessionId: String,
+        formId: String,
+        answer: JsonObject?,
+    ): FormReplyResponse = post(
+        ep, ApiPaths.form(formId),
+        FormReplyRequest.serializer(), FormReplyRequest(answer = answer, cancel = answer == null, sessionId = sessionId),
+        FormReplyResponse.serializer(),
+    )
 
-    private suspend fun <T> get(ep: ChatEndpoint, path: String, res: KSerializer<T>): T =
+    // ---- iç (aynı modüldeki diğer API sarmalayıcıları da kullanır, ör. ModelsApi) -------------------
+
+    internal suspend fun <T> get(ep: ChatEndpoint, path: String, res: KSerializer<T>): T =
         execute(request(ep, path).get().build(), res)
 
-    private suspend fun <B, T> post(ep: ChatEndpoint, path: String, req: KSerializer<B>, body: B, res: KSerializer<T>): T =
+    internal suspend fun <B, T> post(ep: ChatEndpoint, path: String, req: KSerializer<B>, body: B, res: KSerializer<T>): T =
         execute(request(ep, path).post(json.encodeToString(req, body).toRequestBody(jsonType)).build(), res)
 
-    private suspend fun <T> postEmpty(ep: ChatEndpoint, path: String, res: KSerializer<T>): T =
+    internal suspend fun <B, T> put(ep: ChatEndpoint, path: String, req: KSerializer<B>, body: B, res: KSerializer<T>): T =
+        execute(request(ep, path).put(json.encodeToString(req, body).toRequestBody(jsonType)).build(), res)
+
+    /** Gövdesiz (204) yanıt bekleyen PUT. */
+    internal suspend fun <B> putNoContent(ep: ChatEndpoint, path: String, req: KSerializer<B>, body: B) =
+        executeNoContent(request(ep, path).put(json.encodeToString(req, body).toRequestBody(jsonType)).build())
+
+    internal suspend fun deleteNoContent(ep: ChatEndpoint, path: String) = executeNoContent(request(ep, path).delete().build())
+
+    private suspend fun executeNoContent(request: Request) {
+        try {
+            client.newCall(request).awaitUse { response ->
+                val text = response.body.string()
+                if (!response.isSuccessful) throw toApiException(response, text)
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(null, "Sunucuya ulaşılamadı. Sunucu açık mı, Tailscale bağlı mı?", cause = e)
+        }
+    }
+
+    internal suspend fun <T> postEmpty(ep: ChatEndpoint, path: String, res: KSerializer<T>): T =
         execute(request(ep, path).post("{}".toRequestBody(jsonType)).build(), res)
 
     private fun request(ep: ChatEndpoint, path: String) = Request.Builder()
@@ -105,7 +172,7 @@ class ChatApi(baseClient: OkHttpClient = OkHttpClient()) {
         } catch (e: ApiException) {
             throw e
         } catch (e: IOException) {
-            throw ApiException(null, "Sunucuya ulaşılamadı. Tablet açık mı, Tailscale bağlı mı?", cause = e)
+            throw ApiException(null, "Sunucuya ulaşılamadı. Sunucu açık mı, Tailscale bağlı mı?", cause = e)
         }
     }
 

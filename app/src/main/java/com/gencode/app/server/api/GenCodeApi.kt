@@ -18,6 +18,11 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import com.gencode.app.server.files.FileDeps
 import com.gencode.app.server.files.fileRoutes
+import com.gencode.app.server.git.GitDeps
+import com.gencode.app.server.git.gitRoutes
+import com.gencode.app.server.terminal.TerminalDeps
+import com.gencode.app.server.terminal.terminalRoutes
+import io.ktor.server.websocket.WebSockets
 import com.gencode.app.server.proxy.ProxyDeps
 import com.gencode.app.server.proxy.proxyRoutes
 import io.ktor.server.plugins.origin
@@ -45,6 +50,12 @@ class ApiDeps(
      * Varsayılan: sabit [token].
      */
     val tokenProvider: () -> String = { token },
+    /** Uzaktan aç/kapa (`/api/power...`). Null ise bu uçlar yoktur. */
+    val power: PowerControl? = null,
+    /** Git ekranı (`/api/git...`). Null ise bu uçlar yoktur. */
+    val git: GitDeps? = null,
+    /** Terminal (`/api/terminals...`, WebSocket). Null ise bu uçlar yoktur. */
+    val terminal: TerminalDeps? = null,
 ) {
     init {
         require(token.isNotEmpty()) { "Token boş olamaz" }
@@ -64,6 +75,11 @@ fun Application.gencodeModule(deps: ApiDeps) {
         json(Json { encodeDefaults = true; explicitNulls = true })
     }
     install(requestLogPlugin(deps.log))
+    install(WebSockets) {
+        // Telefon ekranı kapanınca ya da Tailscale kopunca ölü bağlantı fark edilsin.
+        pingPeriodMillis = 20_000
+        timeoutMillis = 60_000
+    }
     install(Authentication) {
         bearer(AUTH_BEARER) {
             realm = "GenCode"
@@ -92,11 +108,15 @@ private fun Route.protectedRoutes(deps: ApiDeps) {
                 deviceName = deps.deviceName,
                 version = deps.version,
                 uptimeSeconds = ((deps.clock() - deps.startedAtMillis) / 1000).coerceAtLeast(0),
+                paused = deps.power?.isPaused() ?: false,
             ),
         )
     }
+    deps.power?.let { powerRoutes(it) }
     deps.proxy?.let { proxyRoutes(it) }
     deps.files?.let { fileRoutes(it) }
+    deps.git?.let { gitRoutes(it) }
+    deps.terminal?.let { terminalRoutes(it) }
 }
 
 /** Zamanlama sızıntısına karşı sabit zamanlı karşılaştırma. */

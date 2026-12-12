@@ -13,6 +13,8 @@ data class StatusResponse(
     val deviceName: String,
     val version: String,
     val uptimeSeconds: Long,
+    /** Kumandadan "durdur" denildiyse true: OpenCode'un kapalı olması beklenir, uyarı gösterilmez. */
+    val paused: Boolean = false,
 )
 
 /** /status için OpenCode'dan alınan anlık görüntü. */

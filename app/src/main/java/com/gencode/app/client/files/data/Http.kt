@@ -18,7 +18,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Dosya API'si ve aktarım yöneticisinin ortak HTTP yardımcıları. */
 
-internal const val NO_NETWORK_MESSAGE = "Sunucuya ulaşılamadı. Tablet açık mı, Tailscale bağlı mı?"
+internal const val NO_NETWORK_MESSAGE = "Sunucuya ulaşılamadı. Sunucu açık mı, Tailscale bağlı mı?"
 
 /** `<baseUrl><apiPath>?k=v&...`; değerler URL'ye güvenle kodlanır (boşluk, Türkçe karakter, & vb.). */
 internal fun ChatEndpoint.url(apiPath: String, vararg query: Pair<String, String>): HttpUrl =

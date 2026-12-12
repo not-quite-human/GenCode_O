@@ -54,10 +54,15 @@ class OpenCodeEventHub(
 
     private val pendingPermissions = ConcurrentHashMap<String, String>()
 
+    private val pendingForms = ConcurrentHashMap<String, String>()
+
     @Volatile private var job: Job? = null
 
     /** İzin kimliğinin ait olduğu oturum; bilinmiyorsa null. */
     fun sessionIdForPermission(permissionId: String): String? = pendingPermissions[permissionId]
+
+    /** Sorunun (form) ait olduğu oturum; bilinmiyorsa null. */
+    fun sessionIdForForm(formId: String): String? = pendingForms[formId]
 
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
@@ -89,6 +94,7 @@ class OpenCodeEventHub(
                             publish(GenCodeEvent.OpenCodeStatus(running = true, message = "OpenCode bağlantısı kuruldu.", resync = true))
                         }
                         seedPendingPermissions()
+                        seedPendingForms()
                     }
                     for (e in translator.translate(raw)) handle(e)
                 }
@@ -104,6 +110,7 @@ class OpenCodeEventHub(
 
             _connected.value = false
             pendingPermissions.clear()
+            pendingForms.clear()
             if (announced != false) {
                 announced = false
                 publish(GenCodeEvent.OpenCodeStatus(running = false, message = "OpenCode bağlantısı koptu; yeniden bağlanılıyor."))
@@ -124,8 +131,31 @@ class OpenCodeEventHub(
                 pendingPermissions.remove(e.permissionId)
                 publish(e)
             }
+            is GenCodeEvent.FormAsked -> {
+                if (pendingForms.putIfAbsent(e.formId, e.sessionId) == null) publish(e)
+            }
+            is GenCodeEvent.FormReplied -> {
+                pendingForms.remove(e.formId)
+                publish(e)
+            }
+            is GenCodeEvent.FormCancelled -> {
+                pendingForms.remove(e.formId)
+                publish(e)
+            }
             else -> publish(e)
         }
+    }
+
+    /** Yeniden bağlanırken yanıt bekleyen soruları bulur; kumanda bir soruyu kaçırıp ajanı bekletmesin. */
+    private suspend fun seedPendingForms() {
+        val pending = try {
+            gateway.listPendingForms()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return // en iyi çaba
+        }
+        for (f in pending) handle(f)
     }
 
     /** Yeniden bağlanırken yanıt bekleyen izinleri bulur; kumanda bir onay isteğini kaçırıp ajanı takılı bırakmasın. */
@@ -140,7 +170,8 @@ class OpenCodeEventHub(
         for (p in pending) handle(p)
     }
 
-    private fun publish(event: GenCodeEvent) {
+    /** Olayı tüm kumandalara dağıtır. OpenCode'dan gelmeyen GenCode olayları (ör. sağlayıcı geçişi) de buradan yayınlanır. */
+    fun publish(event: GenCodeEvent) {
         _events.tryEmit(Sequenced(seq.incrementAndGet(), event))
     }
 

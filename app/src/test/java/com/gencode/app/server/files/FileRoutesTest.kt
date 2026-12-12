@@ -81,6 +81,15 @@ class FileRoutesTest {
         assertTrue(body, body.contains("\"name\":\"a.txt\"") && body.contains("\"type\":\"dir\"") && body.contains("\"size\":3"))
     }
 
+    @Test fun search_findsNestedFiles() = api {
+        File(root, "a/b").mkdirs(); File(root, "a/b/Derin Rapor.txt").writeText("x")
+        val r = get("/api/files/search?path=${q(root.path)}&q=${q("rapor")}")
+        assertEquals(HttpStatusCode.OK, r.status)
+        val body = r.text()
+        assertTrue(body, body.contains("\"name\":\"Derin Rapor.txt\"") && body.contains("\"truncated\":false"))
+        assertEquals(HttpStatusCode.BadRequest, get("/api/files/search?path=${q(root.path)}&q=").status)
+    }
+
     @Test fun traversal_is403_inEveryEndpoint() = api {
         val evil = "${root.path}/../escape"
         File(root, "a.txt").writeText("x")

@@ -11,6 +11,7 @@ import com.gencode.app.server.termux.OpenCodeActionResult
 import com.gencode.app.server.termux.SetupReport
 import com.gencode.app.server.termux.SetupState
 import com.gencode.app.server.termux.TermuxBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,8 @@ data class ServerUiState(
     /** null = henüz kontrol edilmedi. */
     val setup: SetupReport? = null,
     val checkingSetup: Boolean = false,
+    /** Son kurulum kontrolünün bittiği an (System.currentTimeMillis); null = henüz bitmedi. */
+    val setupCheckedAt: Long? = null,
     /** null = bilinmiyor. */
     val openCodeRunning: Boolean? = null,
     val busy: Boolean = false,
@@ -42,13 +45,35 @@ class TermuxServerViewModel(private val bridge: TermuxBridge) : ViewModel() {
 
     val openCodeUrl: String get() = bridge.config.baseUrl
 
+    /** Kullanıcı "Yeniden kontrol et"e bastı: kurulum hazırsa OpenCode'u da hemen başlat. */
+    private var startWhenReady = false
+
+    fun recheck() {
+        startWhenReady = true
+        refreshSetup()
+    }
+
     fun refreshSetup() {
         if (_state.value.checkingSetup) return
         _state.update { it.copy(checkingSetup = true) }
         viewModelScope.launch {
-            val report = bridge.checkSetup()
-            _state.update { it.copy(setup = report, checkingSetup = false) }
-            if (report.state == SetupState.READY) refreshStatus()
+            // Beklenmeyen bir hata "Kontrol ediliyor…" durumunu sonsuza dek kilitlemesin; görünür hata olsun.
+            val report = try {
+                bridge.checkSetup()
+            } catch (e: CancellationException) {
+                _state.update { it.copy(checkingSetup = false) }
+                throw e
+            } catch (e: Exception) {
+                SetupReport(SetupState.TERMUX_NOT_RESPONDING, "${e::class.java.simpleName}: ${e.message ?: "-"}")
+            }
+            _state.update {
+                it.copy(setup = report, checkingSetup = false, setupCheckedAt = System.currentTimeMillis())
+            }
+            val autoStart = startWhenReady
+            startWhenReady = false
+            if (report.state == SetupState.READY) {
+                if (autoStart) start() else refreshStatus()
+            }
         }
     }
 

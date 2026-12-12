@@ -1,5 +1,6 @@
 package com.gencode.app.server
 
+import com.gencode.app.ui.components.GenCard
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -19,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -93,7 +93,7 @@ private fun stateText(running: Boolean?): String = when (running) {
 
 @Composable
 private fun StatusCard(ui: DashboardUi, onStart: () -> Unit, onStop: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(if (ui.serviceActive) R.string.dash_service_on else R.string.dash_service_off),
@@ -108,11 +108,14 @@ private fun StatusCard(ui: DashboardUi, onStart: () -> Unit, onStop: () -> Unit)
             }
             StatusRow(stringResource(R.string.dash_ktor), ktorText)
             (ui.ktor as? KtorState.Failed)?.let {
-                Text(
-                    stringResource(R.string.dash_ktor_error, it.message),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        stringResource(R.string.dash_ktor_error, it.message),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onStart, enabled = !ui.serviceActive) { Text(stringResource(R.string.dash_start)) }
@@ -132,7 +135,7 @@ private fun StatusRow(label: String, value: String) {
 
 @Composable
 private fun AddressCard(ui: DashboardUi) {
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.dash_addresses), style = MaterialTheme.typography.titleMedium)
             if (ui.probe.addresses.isEmpty()) {
@@ -166,6 +169,10 @@ private fun AddressCard(ui: DashboardUi) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                OutlinedButton(onClick = {
+                    com.gencode.app.server.setup.openUrl(context, com.gencode.app.server.setup.TermuxSetupCommands.TAILSCALE_URL)
+                }) { Text(stringResource(R.string.dash_tailscale_download)) }
             }
         }
     }
@@ -177,7 +184,7 @@ private fun OptionsCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: 
     var portError by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
 
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.dash_options), style = MaterialTheme.typography.titleMedium)
 
@@ -249,7 +256,7 @@ private fun OptionsCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: 
 @Composable
 private fun TokenCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: Context) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.dash_token_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.dash_token_hint), style = MaterialTheme.typography.bodySmall)
@@ -281,7 +288,7 @@ private fun TokenCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: Co
 private fun LogCard(logs: List<String>) {
     val scroll = rememberScrollState()
     LaunchedEffect(logs) { scroll.scrollTo(scroll.maxValue) }
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.dash_logs, ServerRuntime.MAX_LOG_LINES),
@@ -318,7 +325,7 @@ private fun FilesCard(ui: DashboardUi, vm: ServerDashboardViewModel, context: Co
     val roots by vm.fileRoots.collectAsStateWithLifecycle()
     var text by rememberSaveable(roots) { mutableStateOf(roots.joinToString("\n")) }
 
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.dash_files), style = MaterialTheme.typography.titleMedium)
             if (ui.probe.storageGranted) {

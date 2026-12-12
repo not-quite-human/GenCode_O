@@ -1,5 +1,6 @@
 package com.gencode.app.server.pairing
 
+import com.gencode.app.ui.components.GenCard
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -68,7 +68,7 @@ fun PairingCard(ui: DashboardUi, onRegenerateToken: () -> Unit) {
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    GenCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.pair_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.pair_hint), style = MaterialTheme.typography.bodySmall)

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ekip ekranı (oturumlar arası aktarım). -->
+<resources>
+    <string name="team_open">Ekip</string>
+    <string name="team_title">Ekip</string>
+    <string name="team_back">Sohbete dön</string>
+    <string name="team_refresh">Yenile</string>
+    <string name="team_not_connected">Ekip kurmak için bir sunucuya bağlan.</string>
+    <string name="team_setup">Ekip kurulumu</string>
+    <string name="team_setup_summary">%1$d üye · %2$d tur · bitiş sözcüğü: %3$s</string>
+    <string name="team_expand">Aç</string>
+    <string name="team_collapse">Kapat</string>
+    <string name="team_help">Her üye tablette ayrı bir OpenCode oturumudur. Bir üye cevabını bitirince son cevabı sıradakine gider; sonuncudan sonra ilk üyeye dönülür.</string>
+    <string name="team_role">Rol</string>
+    <string name="team_new_role">Üye %1$d</string>
+    <string name="team_instructions">Rol talimatı (isteğe bağlı)</string>
+    <string name="team_model">Model: %1$s</string>
+    <string name="team_model_active">Aktif model (Modeller sırası)</string>
+    <string name="team_model_none">OpenCode\'dan model listesi alınamadı</string>
+    <string name="team_move_up">Yukarı taşı</string>
+    <string name="team_move_down">Aşağı taşı</string>
+    <string name="team_remove_member">Üyeyi çıkar</string>
+    <string name="team_add_member">Üye ekle</string>
+    <string name="team_rounds">Döngü sınırı</string>
+    <string name="team_rounds_help">Her üyenin bir cevabı bir turdur.</string>
+    <string name="team_stop_word">Bitiş sözcüğü</string>
+    <string name="team_stop_word_help">Bir cevap bu sözcüğü içerirse ekip durur.</string>
+    <string name="team_prompt">İlk yönerge</string>
+    <string name="team_prompt_hint">Ekibin yapacağı iş (ilk üyeye gider)</string>
+    <string name="team_start">Başlat</string>
+    <string name="team_stop">Durdur</string>
+    <string name="team_save">Kaydet</string>
+    <string name="team_reset">Geri al</string>
+    <string name="team_progress">Tur %1$d/%2$d · %3$d cevap</string>
+    <string name="team_waiting_for">%1$s cevap yazıyor…</string>
+    <string name="team_idle_hint">Ekibi kur, ilk yönergeyi yaz ve başlat.</string>
+    <string name="team_state_idle">Hazır</string>
+    <string name="team_state_running">Çalışıyor</string>
+    <string name="team_state_finished">Bitti</string>
+    <string name="team_state_stopped">Durduruldu</string>
+    <string name="team_state_failed">Hata</string>
+    <string name="team_messages">Giden mesajlar</string>
+    <string name="team_messages_empty">Henüz mesaj yok.</string>
+    <string name="team_message_final">%1$s · son cevap</string>
+    <string name="team_message_truncated">Mesaj kısaltıldı; tamamı ilgili oturumun geçmişinde.</string>
+    <string name="team_problem_too_few">Ekipte en az %1$d üye olmalı.</string>
+    <string name="team_problem_too_many">Ekipte en fazla %1$d üye olabilir.</string>
+    <string name="team_problem_empty_role">Her üyenin bir rolü olmalı.</string>
+    <string name="team_problem_rounds">Döngü sınırı 1 ile %1$d arasında olmalı.</string>
+    <string name="team_problem_stop_word">Bitiş sözcüğü boş olamaz.</string>
+</resources>

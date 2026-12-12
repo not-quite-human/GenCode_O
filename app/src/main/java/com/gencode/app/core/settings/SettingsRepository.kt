@@ -36,6 +36,29 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it.remove(KEY_APP_MODE) }
     }
 
+    // ---- Görünüm --------------------------------------------------------------------------------
+
+    /** Arayüz animasyonları (geçişler, ripple). Varsayılan kapalı: AMOLED tasarımı hareketsizdir. */
+    val animationsEnabled: Flow<Boolean> by lazy { safeData.map { it[KEY_ANIMATIONS] ?: false } }
+
+    /** Haze cam (bulanıklık) yüzeyleri. Varsayılan açık. */
+    val glassEnabled: Flow<Boolean> by lazy { safeData.map { it[KEY_GLASS] ?: true } }
+
+    /** Tema: Açık / Koyu / Sisteme göre. Varsayılan koyu (AMOLED). */
+    val themeMode: Flow<ThemeMode> by lazy { safeData.map { ThemeMode.fromKey(it[KEY_THEME]) } }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[KEY_THEME] = mode.key }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_ANIMATIONS] = enabled }
+    }
+
+    suspend fun setGlassEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_GLASS] = enabled }
+    }
+
     // ---- SUNUCU modu ayarları ------------------------------------------------------------------
 
     private val safeData: Flow<Preferences> = dataStore.data.catch { e ->
@@ -130,5 +153,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         private val KEY_SERVER_TOKEN = stringPreferencesKey("server_token")
         private val KEY_FILE_ROOTS = stringPreferencesKey("file_roots")
         private val KEY_OPENCODE_PASSWORD = stringPreferencesKey("opencode_password")
+        private val KEY_ANIMATIONS = booleanPreferencesKey("ui_animations")
+        private val KEY_GLASS = booleanPreferencesKey("ui_glass")
+        private val KEY_THEME = stringPreferencesKey("ui_theme")
     }
 }

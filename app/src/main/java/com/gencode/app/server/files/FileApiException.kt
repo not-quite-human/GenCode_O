@@ -18,12 +18,12 @@ class FileApiException(
         fun conflict(msg: String) = FileApiException(HttpStatusCode.Conflict, "conflict", msg)
         fun noStoragePermission() = FileApiException(
             HttpStatusCode.Forbidden, "storage_permission_missing",
-            "Tam depolama erişimi izni verilmemiş. Tabletteki GenCode uygulamasını açıp " +
+            "Tam depolama erişimi izni verilmemiş. Sunucudaki GenCode uygulamasını açıp " +
                 "Sunucu ekranından \"Tüm dosyalara erişim\" iznini ver.",
         )
         fun noSpace() = FileApiException(
             HttpStatusCode.InsufficientStorage, "insufficient_storage",
-            "Tabletin depolama alanı yetersiz; işlem tamamlanamadı.",
+            "Sunucunun depolama alanı yetersiz; işlem tamamlanamadı.",
         )
         fun io(msg: String) = FileApiException(HttpStatusCode.InternalServerError, "io_error", msg)
     }

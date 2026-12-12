@@ -1,111 +1,156 @@
-/*
- * Copyright 2020 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-// Kaynak: android/compose-samples, Jetchat/app/.../theme/Themes.kt (Apache-2.0).
-// GenCode için yeniden adlandırıldı (JetchatTheme -> GenCodeTheme).
 package com.gencode.app.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.gencode.app.ui.components.LocalAnimationsEnabled
+import com.gencode.app.ui.components.LocalGlassEnabled
+import com.gencode.app.ui.components.StaticPressIndication
 
-private val GenCodeDarkColorScheme = darkColorScheme(
-    primary = Blue80,
-    onPrimary = Blue20,
-    primaryContainer = Blue30,
-    onPrimaryContainer = Blue90,
-    inversePrimary = Blue40,
-    secondary = DarkBlue80,
-    onSecondary = DarkBlue20,
-    secondaryContainer = DarkBlue30,
-    onSecondaryContainer = DarkBlue90,
-    tertiary = Yellow80,
-    onTertiary = Yellow20,
-    tertiaryContainer = Yellow30,
-    onTertiaryContainer = Yellow90,
-    error = Red80,
-    onError = Red20,
-    errorContainer = Red30,
-    onErrorContainer = Red90,
-    background = Grey10,
-    onBackground = Grey90,
-    surface = Grey10,
-    onSurface = Grey80,
-    inverseSurface = Grey90,
-    inverseOnSurface = Grey20,
-    surfaceVariant = BlueGrey30,
-    onSurfaceVariant = BlueGrey80,
-    outline = BlueGrey60,
+/**
+ * Koyu, tek renkli (siyah-beyaz-gri) AMOLED renk şeması (docs/TASARIM_PLANI.md §2). Varsayılan tema budur.
+ * Material You dinamik renkleri bilerek yok: renkler logoyla aynı tek renkli dilde kalsın.
+ */
+private val GenCodeAmoledColorScheme = darkColorScheme(
+    // Tek renkli tema (logoyla uyumlu): vurgular beyaz ve gri; renk yalnızca uyarı/hata gibi anlam taşıyan yerlerde.
+    primary = Chalk,
+    onPrimary = OnChalk,
+    primaryContainer = ChalkContainer,
+    onPrimaryContainer = OnChalkContainer,
+    inversePrimary = ChalkDeep,
+    secondary = Ash,
+    onSecondary = OnAsh,
+    secondaryContainer = AshContainer,
+    onSecondaryContainer = OnAshContainer,
+    tertiary = Amber,
+    onTertiary = OnAmber,
+    tertiaryContainer = AmberContainer,
+    onTertiaryContainer = OnAmberContainer,
+    error = Rose,
+    onError = OnRose,
+    errorContainer = RoseContainer,
+    onErrorContainer = OnRoseContainer,
+    background = AmoledBlack,
+    onBackground = TextPrimary,
+    surface = AmoledBlack,
+    onSurface = TextPrimary,
+    surfaceVariant = Surface3,
+    onSurfaceVariant = TextSecondary,
+    // Tonal yükseklik mor değil nötr griye kaysın.
+    surfaceTint = TextSecondary,
+    inverseSurface = TextPrimary,
+    inverseOnSurface = Surface1,
+    outline = Outline,
+    outlineVariant = Hairline,
+    scrim = AmoledBlack,
+    surfaceBright = Surface5,
+    surfaceDim = AmoledBlack,
+    surfaceContainerLowest = Surface0,
+    surfaceContainerLow = Surface1,
+    surfaceContainer = Surface2,
+    surfaceContainerHigh = Surface3,
+    surfaceContainerHighest = Surface4,
 )
 
+/** Açık tema: AMOLED şemasının tersi (beyaz zemin, açık gri yüzeyler, neredeyse siyah vurgu). */
 private val GenCodeLightColorScheme = lightColorScheme(
-    primary = Blue40,
-    onPrimary = Color.White,
-    primaryContainer = Blue90,
-    onPrimaryContainer = Blue10,
-    inversePrimary = Blue80,
-    secondary = DarkBlue40,
-    onSecondary = Color.White,
-    secondaryContainer = DarkBlue90,
-    onSecondaryContainer = DarkBlue10,
-    tertiary = Yellow40,
-    onTertiary = Color.White,
-    tertiaryContainer = Yellow90,
-    onTertiaryContainer = Yellow10,
-    error = Red40,
-    onError = Color.White,
-    errorContainer = Red90,
-    onErrorContainer = Red10,
-    background = Grey99,
-    onBackground = Grey10,
-    surface = Grey99,
-    onSurface = Grey10,
-    inverseSurface = Grey20,
-    inverseOnSurface = Grey95,
-    surfaceVariant = BlueGrey90,
-    onSurfaceVariant = BlueGrey30,
-    surfaceContainer = BlueGrey95,
-    outline = BlueGrey50,
+    primary = Ink,
+    onPrimary = OnInk,
+    primaryContainer = InkContainer,
+    onPrimaryContainer = OnInkContainer,
+    inversePrimary = Chalk,
+    secondary = Graphite,
+    onSecondary = OnGraphite,
+    secondaryContainer = GraphiteContainer,
+    onSecondaryContainer = OnGraphiteContainer,
+    tertiary = AmberDark,
+    onTertiary = PaperWhite,
+    tertiaryContainer = AmberLightContainer,
+    onTertiaryContainer = OnAmberLightContainer,
+    error = RoseDark,
+    onError = PaperWhite,
+    errorContainer = RoseLightContainer,
+    onErrorContainer = OnRoseLightContainer,
+    background = PaperWhite,
+    onBackground = LightTextPrimary,
+    surface = PaperWhite,
+    onSurface = LightTextPrimary,
+    surfaceVariant = LightSurface3,
+    onSurfaceVariant = LightTextSecondary,
+    surfaceTint = LightTextSecondary,
+    inverseSurface = LightTextPrimary,
+    inverseOnSurface = LightSurface1,
+    outline = LightOutline,
+    outlineVariant = LightHairline,
+    scrim = AmoledBlack,
+    surfaceBright = PaperWhite,
+    surfaceDim = LightSurface4,
+    surfaceContainerLowest = PaperWhite,
+    surfaceContainerLow = LightSurface1,
+    surfaceContainer = LightSurface2,
+    surfaceContainerHigh = LightSurface3,
+    surfaceContainerHighest = LightSurface4,
 )
 
+/** Etkin tema koyu mu (logo, cam tonu, kod renklendirmesi gibi şemada olmayan renkler buna bakar). */
+val LocalDarkTheme = staticCompositionLocalOf { true }
+
+/** Renk şemasında olmayan, temaya göre değişen anlamlı renkler (diff ekleme/silme). */
+object GenCodeColors {
+    val added: Color
+        @Composable @ReadOnlyComposable
+        get() = if (LocalDarkTheme.current) Mint else MintDark
+
+    val removed: Color
+        @Composable @ReadOnlyComposable
+        get() = if (LocalDarkTheme.current) Rose else RoseDark
+}
+
+/**
+ * @param darkTheme true iken AMOLED (koyu), false iken açık şema.
+ * @param animationsEnabled false iken (varsayılan) ripple ve geçiş animasyonları kapalıdır; basılan öğede
+ *  yalnızca animasyonsuz sabit bir vurgu çizilir (docs/TASARIM_PLANI.md §5).
+ * @param glassEnabled false iken Haze cam yüzeyleri düz yarı saydam renge döner.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GenCodeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = true,
+    animationsEnabled: Boolean = false,
+    glassEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    // Dinamik renk (Material You) Android 12 (API 31) ve üstünde mevcuttur.
-    val useDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme = when {
-        useDynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
-        useDynamicColor -> dynamicLightColorScheme(LocalContext.current)
-        darkTheme -> GenCodeDarkColorScheme
-        else -> GenCodeLightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) GenCodeAmoledColorScheme else GenCodeLightColorScheme,
+        shapes = GenCodeShapes,
         typography = GenCodeTypography,
-        content = content,
-    )
+    ) {
+        if (animationsEnabled) {
+            CompositionLocalProvider(
+                LocalDarkTheme provides darkTheme,
+                LocalAnimationsEnabled provides true,
+                LocalGlassEnabled provides glassEnabled,
+                content = content,
+            )
+        } else {
+            CompositionLocalProvider(
+                LocalDarkTheme provides darkTheme,
+                LocalAnimationsEnabled provides false,
+                LocalGlassEnabled provides glassEnabled,
+                // Material bileşenlerindeki dalga (ripple) animasyonu kapalı.
+                LocalRippleConfiguration provides null,
+                // Foundation `clickable` öğeleri: animasyonsuz, sabit basılı vurgusu.
+                LocalIndication provides StaticPressIndication((if (darkTheme) Color.White else Color.Black).copy(alpha = 0.08f)),
+                content = content,
+            )
+        }
+    }
 }

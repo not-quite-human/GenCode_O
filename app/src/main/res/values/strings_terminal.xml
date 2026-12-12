@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_tab_terminal">Terminal</string>
+    <string name="term_title">Terminal</string>
+    <string name="term_new">Yeni terminal</string>
+    <string name="term_status_open">Sunucuda kabuk açık</string>
+    <string name="term_status_connecting">Bağlanıyor…</string>
+    <string name="term_status_exited">Kabuk kapandı</string>
+    <string name="term_status_error">Bağlantı koptu</string>
+    <string name="term_status_disconnected">Bağlı değil</string>
+    <string name="term_exited_hint">Kabuk kapandı (exit).</string>
+    <string name="term_not_connected">Sunucuya bağlı değilsin. Terminal için sunucuya bağlan.</string>
+    <string name="term_close">Terminali kapat</string>
+    <string name="term_new_shell">Yeni kabuk</string>
+</resources>

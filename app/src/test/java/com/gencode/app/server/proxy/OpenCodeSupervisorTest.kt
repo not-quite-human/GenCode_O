@@ -18,6 +18,18 @@ class OpenCodeSupervisorTest {
     @After fun tearDown() = scope.cancel()
 
     @Test
+    fun pausedSupervisorNeverRestarts() = runBlocking {
+        val launcher = FakeLauncher()
+        val sup = OpenCodeSupervisor(launcher, scope, cooldownMs = 30_000, clock = { now })
+        sup.paused = true
+        assertEquals(RestartOutcome.Paused, sup.requestRestart("test"))
+        assertEquals(RestartOutcome.Paused, sup.requestRestart("test", force = true))
+        assertEquals(0, launcher.starts.get())
+        sup.paused = false
+        assertEquals(RestartOutcome.Started, sup.requestRestart("test"))
+    }
+
+    @Test
     fun secondRequestWhileRunningJoinsTheFirst() = runBlocking {
         val launcher = FakeLauncher().apply { gate = CompletableDeferred() }
         val sup = OpenCodeSupervisor(launcher, scope, cooldownMs = 30_000, clock = { now })
